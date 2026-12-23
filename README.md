@@ -4,7 +4,7 @@
 
 - **2 à 4 joueurs** par salon, **une seule manche**, un seul survivant.
 - **Lien de salon** à partager (`/salon/ABCD`), code court à 4 caractères.
-- **Clavier** (flèches + Espace) et **tactile** (croix directionnelle + bouton BOMBE).
+- **Clavier** (flèches + Espace) et **tactile** (joystick virtuel + bouton BOMBE).
 - **Règles classiques** : bombes à retardement, blocs destructibles, réactions en chaîne, sa propre bombe blesse, bonus `+ bombe`, `+ portée`, `+ vitesse`.
 - **Pixel art 16-bit contrasté** généré en code (aucun asset externe), **effets sonores et musique chiptune** synthétisés en Web Audio.
 - **Émotes** entre joueurs (pas de chat libre), **reconnexion automatique** pendant 15 s, **migration de l'hôte** s'il s'absente.
@@ -111,12 +111,12 @@ pnpm deploy               # vérifie les types, construit et déploie
 
 | Action          | Ordinateur                                                                            | Téléphone                                                                    |
 | --------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Se déplacer     | Flèches directionnelles, ou `Z Q S D` (touches physiques WASD, donc AZERTY et QWERTY) | Croix directionnelle en bas à gauche : poser le doigt et glisser, ou tapoter |
+| Se déplacer     | Flèches directionnelles, ou `Z Q S D` (touches physiques WASD, donc AZERTY et QWERTY) | Joystick virtuel en bas à gauche : poser le doigt et glisser dans la direction voulue |
 | Poser une bombe | `Espace` ou `E`                                                                       | Gros bouton **BOMBE** en bas à droite                                        |
 | Émotes          | Bouton **Émotes** dans la barre supérieure                                            | Même bouton (icône sourire)                                                  |
 | Quitter         | Bouton **Quitter**                                                                    | Icône sortie dans la barre supérieure                                        |
 
-En vue mobile, l'écran est prévu pour le portrait ; en paysage, la croix et le bouton bombe se superposent aux coins de l'arène pour laisser de la place au terrain. La croix et le bouton bombe sont désactivés dès qu'un joueur est éliminé.
+En vue mobile, l'écran est prévu pour le portrait ; en paysage, le joystick et le bouton bombe se superposent aux coins de l'arène pour laisser de la place au terrain. Le joystick et le bouton bombe sont désactivés dès qu'un joueur est éliminé.
 
 ## Architecture
 
@@ -199,7 +199,7 @@ scripts/
 - `pnpm build` : build de production réussi (front + Worker + config Durable Object).
 - `pnpm smoke` : réussi contre `pnpm dev` et contre le build de prévisualisation (`pnpm preview`).
 - `pnpm exec cf deploy --dry-run` : réussi sans authentification (configuration `exports.GameRoom` bien présente dans le build output).
-- Parcours navigateur vérifiés pendant le développement (Playwright + Edge, en desktop, mobile portrait et mobile paysage) : création, partage, join, émotes en salon et en jeu, clavier, croix tactile, bombe, élimination, résultats hôte/invité, rejeu, retour au salon, vainqueur qui quitte, écran bloqué, rechargement de page, coupure réseau et reconnexion. Ces scénarios ne sont pas fournis comme suite de tests navigateur dans le dépôt.
+- Parcours navigateur vérifiés pendant le développement (Playwright + Edge, en desktop, mobile portrait et mobile paysage) : création, partage, join, émotes en salon et en jeu, clavier, joystick tactile, bombe, élimination, résultats hôte/invité, rejeu, retour au salon, vainqueur qui quitte, écran bloqué, rechargement de page, coupure réseau et reconnexion. Ces scénarios ne sont pas fournis comme suite de tests navigateur dans le dépôt.
 
 ## Limites connues (périmètre MVP)
 

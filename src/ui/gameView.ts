@@ -28,11 +28,11 @@ const KEY_DIRS: Readonly<Record<string, Dir>> = {
   KeyA: 3,
 };
 
-const DPAD_BUTTONS: ReadonlyArray<{ dir: Dir; cls: string; label: string }> = [
-  { dir: 0, cls: 'dpad-btn--up', label: 'Haut' },
-  { dir: 3, cls: 'dpad-btn--left', label: 'Gauche' },
-  { dir: 1, cls: 'dpad-btn--right', label: 'Droite' },
-  { dir: 2, cls: 'dpad-btn--down', label: 'Bas' },
+const JOYSTICK_ARROWS: ReadonlyArray<{ dir: Dir; cls: string }> = [
+  { dir: 0, cls: 'joystick-arrow--up' },
+  { dir: 1, cls: 'joystick-arrow--right' },
+  { dir: 2, cls: 'joystick-arrow--down' },
+  { dir: 3, cls: 'joystick-arrow--left' },
 ];
 
 /** Vue de jeu : HUD, arène canvas, compte à rebours, contrôles clavier et tactiles. */
@@ -52,15 +52,16 @@ export class GameView {
   private readonly countdownMain: HTMLSpanElement;
   private readonly countdownSub: HTMLSpanElement;
   private readonly deadBanner: HTMLDivElement;
-  private readonly dpadEl: HTMLDivElement;
+  private readonly joystickEl: HTMLDivElement;
+  private readonly joystickBase: HTMLDivElement;
+  private readonly joystickKnob: HTMLDivElement;
   private readonly bombBtn: HTMLButtonElement;
   private readonly touchControls: HTMLDivElement;
-  private readonly dpadBtns = new Map<Dir, HTMLButtonElement>();
 
   private room: RoomView | null = null;
   private heldDirs: Dir[] = [];
-  private dpadDir: InputDir = -1;
-  private dpadPointerId: number | null = null;
+  private joystickDir: InputDir = -1;
+  private joystickPointerId: number | null = null;
   private currentDir: InputDir = -1;
 
   private raf = 0;
@@ -99,20 +100,22 @@ export class GameView {
     this.arenaFrame = div('arena-frame', this.canvas, this.deadBanner, this.countdownEl);
     this.arenaZone = div('arena-zone', this.arenaFrame);
 
-    // Croix directionnelle tactile.
-    this.dpadEl = div('dpad');
-    this.dpadEl.setAttribute('role', 'group');
-    this.dpadEl.setAttribute('aria-label', 'Croix directionnelle tactile');
-    const center = div('dpad-center');
-    this.dpadEl.append(center);
-    for (const { dir, cls, label } of DPAD_BUTTONS) {
-      const btn = button(`dpad-btn ${cls}`);
-      btn.tabIndex = -1;
-      btn.setAttribute('aria-label', label);
-      btn.append(span('dpad-arrow'));
-      this.dpadBtns.set(dir, btn);
-      this.dpadEl.append(btn);
-    }
+    // Joystick virtuel tactile : base circulaire, flèches indicatives et poignée mobile.
+    this.joystickEl = div('joystick');
+    this.joystickEl.setAttribute('role', 'group');
+    this.joystickEl.setAttribute('aria-label', 'Joystick directionnel tactile');
+    this.joystickBase = div('joystick-base');
+    this.joystickKnob = div('joystick-knob', span('joystick-knob-grip'));
+    this.joystickKnob.setAttribute('aria-hidden', 'true');
+    this.joystickBase.append(
+      ...JOYSTICK_ARROWS.map(({ cls }) => {
+        const arrow = span(`joystick-arrow ${cls}`);
+        arrow.setAttribute('aria-hidden', 'true');
+        return arrow;
+      }),
+      this.joystickKnob,
+    );
+    this.joystickEl.append(this.joystickBase);
 
     // Bouton bombe.
     this.bombBtn = button('bomb-btn');
@@ -123,7 +126,7 @@ export class GameView {
       span('bomb-btn-label', 'BOMBE'),
     );
 
-    this.touchControls = div('touch-controls', this.dpadEl, this.bombBtn);
+    this.touchControls = div('touch-controls', this.joystickEl, this.bombBtn);
 
     const keyboardHint = div(
       'desktop-hint',
@@ -156,12 +159,12 @@ export class GameView {
     window.addEventListener('blur', this.onWindowBlur);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
 
-    this.dpadEl.addEventListener('pointerdown', this.onDpadPointer);
-    this.dpadEl.addEventListener('pointermove', this.onDpadPointer);
-    this.dpadEl.addEventListener('pointerup', this.onDpadPointer);
-    this.dpadEl.addEventListener('pointercancel', this.onDpadPointer);
-    this.dpadEl.addEventListener('lostpointercapture', this.onDpadPointer);
-    this.dpadEl.addEventListener('contextmenu', (event) => event.preventDefault());
+    this.joystickEl.addEventListener('pointerdown', this.onJoystickPointer);
+    this.joystickEl.addEventListener('pointermove', this.onJoystickPointer);
+    this.joystickEl.addEventListener('pointerup', this.onJoystickPointer);
+    this.joystickEl.addEventListener('pointercancel', this.onJoystickPointer);
+    this.joystickEl.addEventListener('lostpointercapture', this.onJoystickPointer);
+    this.joystickEl.addEventListener('contextmenu', (event) => event.preventDefault());
 
     this.bombBtn.addEventListener('pointerdown', this.onBombPointerDown);
     this.bombBtn.addEventListener('pointerup', this.onBombPointerUp);
@@ -241,9 +244,7 @@ export class GameView {
       this.clearInputs(true);
     }
     if (!canPlay) {
-      this.dpadPointerId = null;
-      this.dpadDir = -1;
-      this.updateDpadHighlight();
+      this.resetJoystickState();
     }
   }
 
@@ -376,8 +377,8 @@ export class GameView {
 
   private recomputeDir(): void {
     const dir: InputDir =
-      this.dpadDir !== -1
-        ? this.dpadDir
+      this.joystickDir !== -1
+        ? this.joystickDir
         : this.heldDirs.length > 0
           ? this.heldDirs[this.heldDirs.length - 1]!
           : -1;
@@ -389,60 +390,74 @@ export class GameView {
 
   private clearInputs(sendRelease: boolean): void {
     this.heldDirs = [];
-    this.dpadDir = -1;
-    this.dpadPointerId = null;
-    this.updateDpadHighlight();
+    this.resetJoystickState();
     if (this.currentDir !== -1) {
       this.currentDir = -1;
       if (sendRelease) this.cb.onInput(-1);
     }
   }
 
-  private updateDpadHighlight(): void {
-    for (const [dir, btn] of this.dpadBtns) {
-      btn.classList.toggle('is-active', this.dpadDir === dir);
-    }
+  /** Recentre le joystick sans modifier la direction courante ni prévenir le serveur. */
+  private resetJoystickState(): void {
+    this.joystickDir = -1;
+    this.joystickPointerId = null;
+    this.joystickEl.style.setProperty('--joy-x', '0px');
+    this.joystickEl.style.setProperty('--joy-y', '0px');
+    this.joystickEl.classList.remove('is-engaged');
+    this.joystickEl.removeAttribute('data-dir');
   }
 
-  private readonly onDpadPointer = (event: PointerEvent): void => {
+  private readonly onJoystickPointer = (event: PointerEvent): void => {
     if (this.destroyed) return;
     event.preventDefault();
 
     if (event.type === 'pointerdown') {
-      if (!this.canControl() || this.dpadPointerId !== null) return;
-      this.dpadPointerId = event.pointerId;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!this.canControl() || this.joystickPointerId !== null) return;
+      this.joystickPointerId = event.pointerId;
       try {
-        this.dpadEl.setPointerCapture(event.pointerId);
+        this.joystickEl.setPointerCapture(event.pointerId);
       } catch {
         // Certains navigateurs n'acceptent pas la capture : le glissement fonctionne quand même.
       }
+      this.joystickEl.classList.add('is-engaged');
     }
 
-    if (event.pointerId !== this.dpadPointerId) return;
+    if (event.pointerId !== this.joystickPointerId) return;
 
     if (
       event.type === 'pointerup' ||
       event.type === 'pointercancel' ||
       event.type === 'lostpointercapture'
     ) {
-      this.dpadPointerId = null;
-      this.dpadDir = -1;
-      this.updateDpadHighlight();
+      this.resetJoystickState();
       this.recomputeDir();
       return;
     }
 
     if (event.type !== 'pointermove' && event.type !== 'pointerdown') return;
-    const rect = this.dpadEl.getBoundingClientRect();
-    const dx = event.clientX - (rect.left + rect.width / 2);
+
+    const rect = this.joystickBase.getBoundingClientRect();
+    const radius = rect.width / 2;
+    const dx = event.clientX - (rect.left + radius);
     const dy = event.clientY - (rect.top + rect.height / 2);
-    const deadZone = Math.max(8, rect.width * 0.1);
+    const distance = Math.hypot(dx, dy);
+
+    // La poignée suit le doigt, sans dépasser la course maximale de la base.
+    const knobRadius = this.joystickKnob.offsetWidth / 2;
+    const maxTravel = Math.max(12, radius - knobRadius - 8);
+    const clampRatio = distance > maxTravel ? maxTravel / distance : 1;
+    this.joystickEl.style.setProperty('--joy-x', `${dx * clampRatio}px`);
+    this.joystickEl.style.setProperty('--joy-y', `${dy * clampRatio}px`);
+
+    const deadZone = Math.max(8, Math.min(18, radius * 0.18));
     let nextDir: InputDir = -1;
-    if (Math.hypot(dx, dy) >= deadZone) {
+    if (distance >= deadZone) {
       nextDir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
     }
-    this.dpadDir = nextDir;
-    this.updateDpadHighlight();
+    this.joystickDir = nextDir;
+    if (nextDir === -1) this.joystickEl.removeAttribute('data-dir');
+    else this.joystickEl.setAttribute('data-dir', String(nextDir));
     this.recomputeDir();
   };
 

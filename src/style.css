@@ -2579,105 +2579,130 @@ kbd {
   display: none;
 }
 
-.dpad {
+.joystick {
+  --joy-x: 0px;
+  --joy-y: 0px;
   position: relative;
-  display: grid;
   flex: none;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 4px;
   width: 166px;
   height: 166px;
-  padding: 6px;
-  background: rgba(23, 18, 47, 0.82);
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  box-shadow: 0 4px 0 var(--ink);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.dpad-btn {
+.joystick-base {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  background: #2c2452;
-  color: var(--cream);
-  border: 2.5px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 3px 0 var(--ink);
-  touch-action: none;
-  transition:
-    background 0.06s ease,
-    transform 0.06s ease,
-    color 0.06s ease;
-}
-
-.dpad-btn--up {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.dpad-btn--left {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.dpad-btn--right {
-  grid-column: 3;
-  grid-row: 2;
-}
-
-.dpad-btn--down {
-  grid-column: 2;
-  grid-row: 3;
-}
-
-.dpad-center {
-  display: flex;
-  grid-column: 2;
-  grid-row: 2;
-  align-items: center;
-  justify-content: center;
-}
-
-.dpad-center::after {
-  content: '';
-  width: 14px;
-  height: 14px;
-  background: var(--ink);
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--ink);
   border-radius: 50%;
-  box-shadow: inset 0 0 0 3px #3b3168;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(96, 80, 168, 0.42), transparent 62%),
+    rgba(23, 18, 47, 0.86);
+  box-shadow:
+    0 4px 0 var(--ink),
+    inset 0 2px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -7px 0 rgba(0, 0, 0, 0.28);
+  transition:
+    box-shadow 0.1s ease,
+    border-color 0.1s ease;
 }
 
-.dpad-arrow {
-  display: block;
+.joystick.is-engaged .joystick-base {
+  border-color: var(--ink);
+  box-shadow:
+    0 4px 0 var(--ink),
+    0 0 0 3px rgba(61, 220, 151, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -7px 0 rgba(0, 0, 0, 0.28);
+}
+
+.joystick-arrow {
+  position: absolute;
   width: 0;
   height: 0;
-  border-right: 8px solid transparent;
-  border-bottom: 11px solid currentColor;
-  border-left: 8px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 10px solid rgba(255, 243, 214, 0.34);
+  border-left: 7px solid transparent;
+  pointer-events: none;
+  transition:
+    border-color 0.08s ease,
+    filter 0.08s ease;
 }
 
-.dpad-btn--down .dpad-arrow {
-  transform: rotate(180deg);
+.joystick-arrow--up {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
-.dpad-btn--left .dpad-arrow {
-  transform: rotate(-90deg);
+.joystick-arrow--right {
+  top: 50%;
+  right: 13px;
+  transform: translateY(-50%) rotate(90deg);
 }
 
-.dpad-btn--right .dpad-arrow {
-  transform: rotate(90deg);
+.joystick-arrow--down {
+  bottom: 11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(180deg);
 }
 
-.dpad-btn.is-active {
-  background: var(--yellow);
-  color: #22152f;
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--ink);
+.joystick-arrow--left {
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%) rotate(-90deg);
+}
+
+.joystick[data-dir='0'] .joystick-arrow--up,
+.joystick[data-dir='1'] .joystick-arrow--right,
+.joystick[data-dir='2'] .joystick-arrow--down,
+.joystick[data-dir='3'] .joystick-arrow--left {
+  border-bottom-color: var(--yellow);
+  filter: drop-shadow(0 0 5px rgba(255, 210, 63, 0.85));
+}
+
+.joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #7cf0be 0%, #35c98a 100%);
+  box-shadow:
+    0 5px 0 var(--ink),
+    inset 0 -5px 0 rgba(9, 86, 55, 0.32),
+    inset 0 4px 0 rgba(255, 255, 255, 0.38);
+  transform: translate(calc(-50% + var(--joy-x)), calc(-50% + var(--joy-y)));
+  transition:
+    box-shadow 0.08s ease,
+    filter 0.08s ease;
+  will-change: transform;
+}
+
+.joystick-knob-grip {
+  width: 24px;
+  height: 24px;
+  border: 3px solid rgba(10, 60, 40, 0.55);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.5), transparent 58%);
+}
+
+.joystick.is-engaged .joystick-knob {
+  box-shadow:
+    0 2px 0 var(--ink),
+    inset 0 -4px 0 rgba(9, 86, 55, 0.32),
+    inset 0 4px 0 rgba(255, 255, 255, 0.38);
+  filter: brightness(1.07);
 }
 
 .bomb-btn {
@@ -2732,11 +2757,8 @@ kbd {
   opacity: 0.38;
 }
 
-.touch-controls.is-disabled .dpad-btn.is-active {
-  background: #2c2452;
-  color: var(--cream);
-  transform: none;
-  box-shadow: 0 3px 0 var(--ink);
+.touch-controls.is-disabled .joystick-knob {
+  transform: translate(-50%, -50%);
 }
 
 @media (hover: none), (pointer: coarse), (max-width: 760px) {
@@ -2750,7 +2772,7 @@ kbd {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 4px 8px 10px;
+    padding: 4px 10px calc(10px + env(safe-area-inset-bottom, 0px));
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -3648,9 +3670,14 @@ kbd {
     display: none;
   }
 
-  .dpad {
+  .joystick {
     width: 150px;
     height: 150px;
+  }
+
+  .joystick-knob {
+    width: 62px;
+    height: 62px;
   }
 
   .bomb-btn {
@@ -3664,14 +3691,30 @@ kbd {
     height: 38px;
   }
 
-  .dpad-arrow {
-    border-right-width: 7px;
-    border-bottom-width: 10px;
-    border-left-width: 7px;
+  .joystick-arrow {
+    border-right-width: 6px;
+    border-bottom-width: 9px;
+    border-left-width: 6px;
+  }
+
+  .joystick-arrow--up {
+    top: 10px;
+  }
+
+  .joystick-arrow--right {
+    right: 11px;
+  }
+
+  .joystick-arrow--down {
+    bottom: 9px;
+  }
+
+  .joystick-arrow--left {
+    left: 11px;
   }
 
   .touch-controls {
-    padding: 2px 10px 8px;
+    padding: 2px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -3711,7 +3754,7 @@ kbd {
   .touch-controls {
     position: absolute;
     right: 0;
-    bottom: 6px;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     left: 0;
     z-index: 30;
     align-items: flex-end;
@@ -3719,18 +3762,46 @@ kbd {
     pointer-events: none;
   }
 
-  .dpad,
+  .joystick,
   .bomb-btn {
     pointer-events: auto;
     opacity: 0.93;
   }
 
-  .dpad {
+  .joystick {
     width: 130px;
     height: 130px;
-    padding: 5px;
-    gap: 3px;
+  }
+
+  .joystick-base {
     border-width: 2.5px;
+  }
+
+  .joystick-knob {
+    width: 54px;
+    height: 54px;
+    border-width: 3px;
+  }
+
+  .joystick-knob-grip {
+    width: 18px;
+    height: 18px;
+  }
+
+  .joystick-arrow--up {
+    top: 8px;
+  }
+
+  .joystick-arrow--right {
+    right: 9px;
+  }
+
+  .joystick-arrow--down {
+    bottom: 7px;
+  }
+
+  .joystick-arrow--left {
+    left: 9px;
   }
 
   .bomb-btn {
