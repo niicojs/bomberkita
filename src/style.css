@@ -846,7 +846,7 @@ ul {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(350px, 0.88fr);
   gap: clamp(24px, 4vw, 56px);
-  align-items: center;
+  align-items: start;
   width: 100%;
   max-width: 1240px;
   margin: 0 auto;
@@ -993,15 +993,163 @@ ul {
   padding: clamp(16px, 2.4vw, 24px);
 }
 
+.landing-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.landing-choice-eyebrow {
+  margin-bottom: 2px;
+}
+
+.landing-choice-title {
+  margin: 0 0 6px;
+  color: var(--cream);
+  font-family: var(--display);
+  font-size: clamp(15px, 1.8vw, 19px);
+  font-weight: 400;
+  line-height: 1.35;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+
+.choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  background: var(--panel-2);
+  color: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow:
+    0 5px 0 var(--ink),
+    0 12px 22px rgba(0, 0, 0, 0.24);
+  text-align: left;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.12s ease;
+}
+
+.choice-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+}
+
+.choice-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.choice-btn:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 3px;
+}
+
+.choice-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  background: var(--yellow);
+  color: #25162f;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.choice-btn--join .choice-icon {
+  background: var(--pink);
+  color: #2a0f1f;
+}
+
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.choice-title {
+  font-family: var(--pixel);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.choice-btn--create .choice-title {
+  color: var(--yellow);
+}
+
+.choice-btn--join .choice-title {
+  color: var(--pink);
+}
+
+.choice-desc {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.landing-step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.step-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.step-back {
+  padding-left: 6px;
+  padding-right: 8px;
+}
+
+.step-title {
+  margin: 0;
+  color: var(--cream);
+  font-family: var(--display);
+  font-size: clamp(15px, 1.8vw, 19px);
+  font-weight: 400;
+  line-height: 1.35;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+
+.step-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .join-inline .field-label {
   margin-top: 2px;
 }
 
 .join-inline-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
   align-items: stretch;
+}
+
+.join-inline-row .code-input {
+  flex: none;
+  width: 100%;
+  padding: 14px 12px;
+  font-size: 24px;
+  letter-spacing: 0.4em;
 }
 
 .code-input {

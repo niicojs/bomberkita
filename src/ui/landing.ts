@@ -16,7 +16,9 @@ export interface LandingCallbacks {
   onOpenRoom: (code: string, autoJoin: boolean) => void;
 }
 
-/** Page d'accueil : présentation, création de salon et connexion par code. */
+type LandingStep = 'home' | 'create' | 'join';
+
+/** Page d'accueil : choix créer/rejoindre, puis formulaire dédié. */
 export class LandingPage implements Page {
   private readonly root: HTMLDivElement;
   private readonly callbacks: LandingCallbacks;
@@ -24,6 +26,10 @@ export class LandingPage implements Page {
   private readonly muteBtn: HTMLButtonElement;
   private readonly codeInput: HTMLInputElement;
   private readonly codeError: HTMLParagraphElement;
+  private readonly card: HTMLDivElement;
+  private readonly choiceScreen: HTMLDivElement;
+  private readonly createScreen: HTMLDivElement;
+  private readonly joinScreen: HTMLDivElement;
 
   constructor(container: HTMLElement, callbacks: LandingCallbacks) {
     this.callbacks = callbacks;
@@ -80,7 +86,7 @@ export class LandingPage implements Page {
         'hero-lead',
         'Mi-girafe, mi-cochon, ',
         h('strong', '', '100 % explosif'),
-        '. Crée un salon, envoie le lien à tes amis et reste le dernier Kita en vie.',
+        '. Crée ou rejoins un salon, invite tes amis et reste le dernier Kita en vie.',
       ),
       mascots,
       h(
@@ -97,7 +103,7 @@ export class LandingPage implements Page {
       idPrefix: 'home',
       initialName: profile.name,
       initialColor: profile.color,
-      submitLabel: 'Créer une partie',
+      submitLabel: 'Créer le salon',
       submitIcon: 'play',
       hint: 'Aucun compte : ton pseudo et ta couleur restent dans ton navigateur.',
       onSubmit: (submitted) => void this.handleCreate(submitted),
@@ -127,11 +133,11 @@ export class LandingPage implements Page {
       this.clearCodeError();
     });
 
-    const joinLabel = h('label', 'field-label', 'Ou entre un code de salon');
+    const joinLabel = h('label', 'field-label', 'Code du salon');
     joinLabel.htmlFor = this.codeInput.id;
-    const joinBtn = button('btn btn--secondary btn--lg', [
+    const joinBtn = button('btn btn--secondary btn--lg btn--block', [
       icon('link', 19),
-      span('btn-label', 'Rejoindre'),
+      span('btn-label', 'Rejoindre la partie'),
     ]);
     joinBtn.type = 'submit';
     const joinForm = h(
@@ -147,14 +153,56 @@ export class LandingPage implements Page {
       this.handleJoinByCode();
     });
 
-    const playCard = div(
-      'pixel-panel landing-card',
+    // Écran 1 : choix explicite entre créer et rejoindre.
+    this.choiceScreen = div(
+      'landing-choice',
+      h('p', 'eyebrow landing-choice-eyebrow', [
+        icon('door', 15),
+        span('', 'Prêt à exploser ?'),
+      ]),
+      h('h2', 'landing-choice-title', 'Que veux-tu faire ?'),
+      button(
+        'choice-btn choice-btn--create',
+        [
+          span('choice-icon', icon('plus', 24)),
+          span(
+            'choice-text',
+            span('choice-title', 'Créer une partie'),
+            span('choice-desc', 'Lance un salon et invite tes amis avec un lien.'),
+          ),
+        ],
+        () => this.showStep('create'),
+      ),
+      button(
+        'choice-btn choice-btn--join',
+        [
+          span('choice-icon', icon('link', 24)),
+          span(
+            'choice-text',
+            span('choice-title', 'Rejoindre une partie'),
+            span('choice-desc', 'Entre le code à 4 caractères partagé par un ami.'),
+          ),
+        ],
+        () => this.showStep('join'),
+      ),
+    );
+
+    // Écran 2 (créer) : identité puis création du salon.
+    this.createScreen = div(
+      'landing-step',
+      this.stepHead('Créer une partie', 'Choisis ton pseudo et ta couleur, puis lance le salon.'),
       this.picker.element,
-      div('or-divider', span('', 'ou rejoindre un salon')),
+    );
+
+    // Écran 2 (rejoindre) : code du salon.
+    this.joinScreen = div(
+      'landing-step',
+      this.stepHead('Rejoindre une partie', 'Entre le code à 4 caractères partagé par un ami.'),
       joinForm,
     );
 
-    const main = h('main', 'landing-main', hero, playCard);
+    this.card = div('pixel-panel landing-card');
+    const main = h('main', 'landing-main', hero, this.card);
 
     // Section « comment ça marche ».
     const howCard = (
@@ -235,10 +283,39 @@ export class LandingPage implements Page {
       footer,
     );
     container.append(this.root);
+    this.showStep('home');
   }
 
   destroy(): void {
     this.root.remove();
+  }
+
+  private stepHead(title: string, subtitle: string): HTMLDivElement {
+    const back = button(
+      'btn btn--ghost btn--sm step-back',
+      [icon('arrowLeft', 15), span('btn-label', 'Retour')],
+      () => this.showStep('home'),
+    );
+    return div(
+      'step-head',
+      back,
+      h('h2', 'step-title', title),
+      h('p', 'step-subtitle', subtitle),
+    );
+  }
+
+  private showStep(step: LandingStep): void {
+    clear(this.card);
+    if (step === 'home') {
+      this.card.append(this.choiceScreen);
+    } else if (step === 'create') {
+      this.picker.clearError();
+      this.card.append(this.createScreen);
+    } else {
+      this.clearCodeError();
+      this.card.append(this.joinScreen);
+    }
+    this.card.dataset.step = step;
   }
 
   private refreshMuteButton(): void {
