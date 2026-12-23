@@ -9,6 +9,8 @@
  * lancement d'une manche, déplacement, bombe, explosion, résultats, rejouer,
  * retour au salon, abandon et reconnexion.
  */
+import { applyRoomPatch } from '../shared/sync.ts';
+
 const BASE = (process.env.BASE_URL ?? 'http://localhost:5173').replace(/\/$/, '');
 const WS_BASE = BASE.replace(/^http/, 'ws');
 
@@ -35,6 +37,7 @@ class TestClient {
     this.closed = false;
     this.closeInfo = null;
     this.ws = null;
+    this.room = null;
   }
 
   async connect(url) {
@@ -62,6 +65,20 @@ class TestClient {
   }
 
   onMessage(message) {
+    // Le serveur n'envoie que des patchs compacts après le welcome :
+    // on reconstruit la vue complète comme le fait le client.
+    if (message.t === 'welcome' || message.t === 'state') {
+      this.room = message.room;
+    } else if (message.t === 'patch') {
+      if (!this.room) return;
+      if (message.p) this.room = applyRoomPatch(this.room, message.p);
+      message = {
+        t: 'state',
+        room: this.room,
+        events: message.e ?? [],
+        serverNow: message.n,
+      };
+    }
     this.history.push(
       `${message.t}${message.room ? `:${message.room.phase}` : ''}${
         message.events?.length ? `[${message.events.map((event) => event.k).join('+')}]` : ''
@@ -170,9 +187,6 @@ async function main() {
   const aliceId = alice.welcome.you.playerId;
   assert(alice.welcome.room.hostId === aliceId, 'Alice est hôte');
   assert(alice.welcome.room.members.length === 1, '1 membre');
-  alice.client
-    .waitState((room) => room.phase === 'lobby' && room.members.length === 1)
-    .catch(() => {});
 
   // 3. Refus : couleur prise, pseudo invalide, joueur en trop.
   const taken = await joinRoom(code, { name: 'Bob', color: 0 }, 'Bob-taken');
@@ -185,7 +199,6 @@ async function main() {
   const bob = await joinRoom(code, { name: 'Bob', color: 1 }, 'Bob');
   assert(bob.welcome, `Bob welcome: ${JSON.stringify(bob.error)}`);
   const bobId = bob.welcome.you.playerId;
-  bob.client.waitState((room) => room.members.length === 2).catch(() => {});
 
   const charlie = await joinRoom(code, { name: 'Charlie', color: 2 }, 'Charlie');
   assert(charlie.welcome, 'Charlie welcome');
@@ -198,9 +211,6 @@ async function main() {
   charlie.client.send({ t: 'leave' });
   dana.client.send({ t: 'leave' });
   await bob.client.waitState((room) => room.members.length === 2, 5000);
-  await bob.client
-    .waitFor((message) => message.t === 'state' && message.events.length === 0)
-    .catch(() => {});
   const summary2 = await api(`/api/rooms/${code}`);
   assert(summary2.body.playerCount === 2, '2 joueurs après départs');
   assert(summary2.body.takenColors.join(',') === '0,1', 'couleurs prises 0 et 1');
@@ -231,21 +241,14 @@ async function main() {
   const intruder = await joinRoom(code, { name: 'Eve', color: 4 }, 'Eve-intruse');
   assert(intruder.error && intruder.error.code === 'IN_PROGRESS', 'refus pendant la partie');
 
-  // 7. Bombe ignorée pendant le compte à rebours.
+  // 7. Bombe ignorée pendant le compte à rebours. Aucun état n'est diffusé
+  // pendant l'attente (le compte à rebours est piloté par l'horloge client).
   alice.client.send({ t: 'bomb' });
-  const waiting = await alice.client.waitState(
-    (room, message) => Boolean(room.game && message.serverNow >= room.game.countdownEndsAt + 40),
-    8000,
-  );
-  assert(waiting.room.game.bombs.length === 0, 'aucune bombe avant le GO');
-  assert(waiting.room.phase === 'playing', 'toujours en jeu après le GO');
+  await sleep(Math.max(0, countdownEndsAt - started.serverNow) + 140);
+  const waitingRoom = alice.client.room;
+  assert(waitingRoom && waitingRoom.phase === 'playing', 'toujours en jeu après le GO');
+  assert(waitingRoom.game.bombs.length === 0, 'aucune bombe avant le GO');
   console.log('GO !');
-
-  await alice.client
-    .waitState((room, message) =>
-      Boolean(room.game && message.serverNow >= room.game.countdownEndsAt + 120),
-    )
-    .catch(() => {});
 
   // 8. Déplacement d'Alice vers la droite puis arrêt (la case (2,1) est toujours libre).
   alice.client.send({ t: 'input', dir: 1 });

@@ -187,6 +187,7 @@ export class GameView {
     this.updateHud(room);
     this.applyDerivedState(room);
     this.updateCountdown(true);
+    this.queueFit();
   }
 
   update(room: RoomView, events: readonly GameEvent[]): void {
@@ -201,7 +202,6 @@ export class GameView {
     this.updateHud(room);
     this.applyDerivedState(room);
     this.updateCountdown(false);
-    this.queueFit();
   }
 
   /** Renvoie la direction actuellement maintenue (après une reconnexion). */
@@ -507,10 +507,7 @@ export class GameView {
       this.countdownKey = '';
       return;
     }
-    if (key === this.countdownKey) {
-      this.countdownEl.classList.add('is-visible');
-      return;
-    }
+    if (key === this.countdownKey) return;
     this.countdownKey = key;
 
     this.countdownMain.textContent = text;

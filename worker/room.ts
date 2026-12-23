@@ -16,8 +16,10 @@ import {
   type ErrorMessage,
   type GameEvent,
   type MemberView,
+  type PatchMessage,
   type Phase,
   type ResultView,
+  type RoomPatch,
   type RoomSummary,
   type RoomView,
   type ServerErrorCode,
@@ -25,6 +27,7 @@ import {
   type StateMessage,
   type WelcomeMessage,
 } from '../shared/protocol.ts';
+import { diffRoom } from '../shared/sync.ts';
 import { GameEngine } from './engine.ts';
 import { apiError, jsonResponse } from './http.ts';
 
@@ -42,6 +45,8 @@ interface Member {
   lastEmoteAt: number;
   msgWindowAt: number;
   msgCount: number;
+  /** Dernière vue reçue par ce client (base de calcul du prochain patch). */
+  lastView: RoomView | null;
 }
 
 const MAX_MESSAGE_LENGTH = 1024;
@@ -235,6 +240,7 @@ export class GameRoom extends DurableObject {
       lastEmoteAt: 0,
       msgWindowAt: now,
       msgCount: 0,
+      lastView: null,
     };
     this.members.push(member);
     this.ensureHost();
@@ -611,10 +617,13 @@ export class GameRoom extends DurableObject {
   }
 
   private sendWelcome(ws: WebSocket, member: Member, now: number): void {
+    const room = this.toView(now);
+    // La vue complète du welcome sert de base aux patchs suivants pour ce client.
+    member.lastView = room;
     const welcome: WelcomeMessage = {
       t: 'welcome',
       you: { playerId: member.id, token: member.token },
-      room: this.toView(now),
+      room,
       serverNow: now,
     };
     this.sendRaw(ws, JSON.stringify(welcome));
@@ -625,22 +634,41 @@ export class GameRoom extends DurableObject {
     this.sendMessage(member, payload);
   }
 
-  /** Diffuse l'état complet du salon à tous les joueurs connectés. */
+  /**
+   * Diffuse uniquement les changements à chaque joueur connecté.
+   * Si rien n'a bougé et qu'aucun événement n'est en attente, aucun octet n'est envoyé.
+   */
   private broadcast(now: number): void {
     const events = this.pendingEvents.splice(0, this.pendingEvents.length);
     this.lastBroadcastAt = now;
-    const connected = this.members.filter((member) => member.ws !== null && member.connected);
-    if (connected.length === 0) return;
+    const view = this.toView(now);
+    for (const member of this.members) {
+      if (!member.ws || !member.connected) continue;
+      const previous = member.lastView;
+      member.lastView = view;
 
-    const message: StateMessage = {
-      t: 'state',
-      room: this.toView(now),
-      events,
-      serverNow: now,
-    };
-    const payload = JSON.stringify(message);
-    for (const member of connected) {
-      if (member.ws) this.sendRaw(member.ws, payload);
+      if (!previous) {
+        // Filet de sécurité : sans base connue, on renvoie une vue complète.
+        const full: StateMessage = { t: 'state', room: view, events, serverNow: now };
+        this.sendRaw(member.ws, JSON.stringify(full));
+        continue;
+      }
+
+      let patch: RoomPatch | null = null;
+      try {
+        patch = diffRoom(previous, view);
+      } catch {
+        // En cas de vue incohérente, on repart d'une base saine au prochain coup.
+        const full: StateMessage = { t: 'state', room: view, events, serverNow: now };
+        this.sendRaw(member.ws, JSON.stringify(full));
+        continue;
+      }
+
+      if (!patch && events.length === 0) continue;
+      const message: PatchMessage = { t: 'patch', n: now };
+      if (events.length > 0) message.e = events;
+      if (patch) message.p = patch;
+      this.sendRaw(member.ws, JSON.stringify(message));
     }
   }
 }

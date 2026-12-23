@@ -1,3 +1,4 @@
+import type { ExplosionCellKind } from '../../shared/protocol.ts';
 import { PixelGrid } from './pixel.ts';
 
 export const TILE_SIZE = 16;
@@ -233,88 +234,126 @@ export const EXPLOSION_COLORS = {
   smoke: '#6b4a86',
 } as const;
 
-/** Motif de flamme par type de case (coordonnées locales 0..15). */
-export function drawExplosionCell(
-  ctx: CanvasRenderingContext2D,
-  kind: 'center' | 'h' | 'v' | 'end-up' | 'end-right' | 'end-down' | 'end-left',
-  px: number,
-  py: number,
-  frame: 0 | 1,
-  fade: number,
-): void {
-  const c = EXPLOSION_COLORS;
+/** Palette de grille des flammes (convertie ensuite en canvas par l'atlas). */
+export const EXPLOSION_PALETTE: Readonly<Record<string, string>> = {
+  o: EXPLOSION_COLORS.outer,
+  m: EXPLOSION_COLORS.mid,
+  i: EXPLOSION_COLORS.inner,
+  c: EXPLOSION_COLORS.core,
+};
+
+/**
+ * Motif de flamme par type de case (coordonnées locales 0..15).
+ * Renvoie une grille mise en cache : le renderer dessine un sprite pré-rendu.
+ */
+export function buildExplosionGrid(kind: ExplosionCellKind, frame: 0 | 1): PixelGrid {
+  const g = new PixelGrid(16, 16);
   const r = (x: number, y: number, w: number, h: number, color: string) => {
-    ctx.globalAlpha = fade;
-    ctx.fillStyle = color;
-    ctx.fillRect(px + x, py + y, w, h);
+    g.fillRect(x, y, w, h, color);
   };
-  // `fade` module l'alpha en fin de vie.
   const jitter = frame === 0 ? 0 : 1;
   const horizontal = kind === 'h' || kind === 'end-left' || kind === 'end-right';
   const vertical = kind === 'v' || kind === 'end-up' || kind === 'end-down';
 
   if (kind === 'center') {
     // Boule de feu centrale.
-    r(2, 2, 12, 12, c.outer);
-    r(1, 4, 14, 8, c.outer);
-    r(4, 1, 8, 14, c.outer);
-    r(3, 3, 10, 10, c.mid);
-    r(2, 5, 12, 6, c.mid);
-    r(5, 2, 6, 12, c.mid);
-    r(5, 4, 6, 8, c.inner);
-    r(4, 6, 8, 4, c.inner);
-    r(6, 6, 4 + jitter, 4, c.core);
+    r(2, 2, 12, 12, 'o');
+    r(1, 4, 14, 8, 'o');
+    r(4, 1, 8, 14, 'o');
+    r(3, 3, 10, 10, 'm');
+    r(2, 5, 12, 6, 'm');
+    r(5, 2, 6, 12, 'm');
+    r(5, 4, 6, 8, 'i');
+    r(4, 6, 8, 4, 'i');
+    r(6, 6, 4 + jitter, 4, 'c');
   } else {
     // Bras de flamme : cœur clair + bords ondulés.
     if (horizontal) {
-      r(0, 4, 16, 8, c.mid);
-      r(0, 3, 16, 2, c.outer);
-      r(0, 11, 16, 2, c.outer);
-      r(0, 6, 16, 4, c.inner);
+      r(0, 4, 16, 8, 'm');
+      r(0, 3, 16, 2, 'o');
+      r(0, 11, 16, 2, 'o');
+      r(0, 6, 16, 4, 'i');
       if (frame === 1) {
-        r(3, 2, 3, 1, c.outer);
-        r(9, 13, 3, 1, c.outer);
+        r(3, 2, 3, 1, 'o');
+        r(9, 13, 3, 1, 'o');
       } else {
-        r(6, 2, 3, 1, c.outer);
-        r(2, 13, 3, 1, c.outer);
+        r(6, 2, 3, 1, 'o');
+        r(2, 13, 3, 1, 'o');
       }
       if (kind === 'end-left') {
         // Pointe à gauche.
-        r(0, 5, 4, 6, c.outer);
-        r(1, 6, 4, 4, c.inner);
-        r(0, 7, 2, 2, c.mid);
+        r(0, 5, 4, 6, 'o');
+        r(1, 6, 4, 4, 'i');
+        r(0, 7, 2, 2, 'm');
       } else if (kind === 'end-right') {
-        r(12, 5, 4, 6, c.outer);
-        r(11, 6, 4, 4, c.inner);
-        r(14, 7, 2, 2, c.mid);
+        r(12, 5, 4, 6, 'o');
+        r(11, 6, 4, 4, 'i');
+        r(14, 7, 2, 2, 'm');
       }
     } else if (vertical) {
-      r(4, 0, 8, 16, c.mid);
-      r(3, 0, 2, 16, c.outer);
-      r(11, 0, 2, 16, c.outer);
-      r(6, 0, 4, 16, c.inner);
+      r(4, 0, 8, 16, 'm');
+      r(3, 0, 2, 16, 'o');
+      r(11, 0, 2, 16, 'o');
+      r(6, 0, 4, 16, 'i');
       if (frame === 1) {
-        r(2, 3, 1, 3, c.outer);
-        r(13, 9, 1, 3, c.outer);
+        r(2, 3, 1, 3, 'o');
+        r(13, 9, 1, 3, 'o');
       } else {
-        r(2, 6, 1, 3, c.outer);
-        r(13, 2, 1, 3, c.outer);
+        r(2, 6, 1, 3, 'o');
+        r(13, 2, 1, 3, 'o');
       }
       if (kind === 'end-up') {
-        r(5, 0, 6, 4, c.outer);
-        r(6, 1, 4, 4, c.inner);
-        r(7, 0, 2, 2, c.mid);
+        r(5, 0, 6, 4, 'o');
+        r(6, 1, 4, 4, 'i');
+        r(7, 0, 2, 2, 'm');
       } else if (kind === 'end-down') {
-        r(5, 12, 6, 4, c.outer);
-        r(6, 11, 4, 4, c.inner);
-        r(7, 14, 2, 2, c.mid);
+        r(5, 12, 6, 4, 'o');
+        r(6, 11, 4, 4, 'i');
+        r(7, 14, 2, 2, 'm');
       }
     }
     // Cœur blanc.
     if (horizontal) {
-      r(2, 7, 12, 2, c.core);
+      r(2, 7, 12, 2, 'c');
     } else {
-      r(7, 2, 2, 12, c.core);
+      r(7, 2, 2, 12, 'c');
+    }
+  }
+  return g;
+}
+
+export const EXPLOSION_KINDS: readonly ExplosionCellKind[] = [
+  'center',
+  'h',
+  'v',
+  'end-up',
+  'end-right',
+  'end-down',
+  'end-left',
+];
+
+/** Ancienne API de dessin direct (conservée pour les aperçus / usages ponctuels). */
+export function drawExplosionCell(
+  ctx: CanvasRenderingContext2D,
+  kind: ExplosionCellKind,
+  px: number,
+  py: number,
+  frame: 0 | 1,
+  fade: number,
+): void {
+  const grid = buildExplosionGrid(kind, frame);
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = prevAlpha * fade;
+  let lastKey = '';
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      const key = grid.get(x, y);
+      if (key === '.') continue;
+      if (key !== lastKey) {
+        lastKey = key;
+        ctx.fillStyle = EXPLOSION_PALETTE[key] ?? EXPLOSION_COLORS.inner;
+      }
+      ctx.fillRect(px + x, py + y, 1, 1);
     }
   }
   ctx.globalAlpha = 1;

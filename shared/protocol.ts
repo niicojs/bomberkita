@@ -325,6 +325,103 @@ export interface StateMessage {
   serverNow: number;
 }
 
+/* -------------------------------------------------------------------------- */
+/*                        Format compact de synchronisation                    */
+/* -------------------------------------------------------------------------- */
+
+/** Joueur compact : [fromX, fromY, toX, toY, moveStart, moveEnd, dir, alive(0/1), bombs, range, speed, blocksDestroyed]. */
+export type PlayerWire = [
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  moveStart: number,
+  moveEnd: number,
+  dir: Dir,
+  alive: 0 | 1,
+  bombs: number,
+  range: number,
+  speed: number,
+  blocksDestroyed: number,
+];
+
+/** Joueur complet d'une nouvelle manche : [id, ...PlayerWire]. */
+export type FullPlayerWire = [id: string, ...values: PlayerWire];
+
+/** Bombe compacte : [id, x, y, ownerIndex (-1 si inconnu), placedAt, explodeAt, range]. */
+export type BombWire = [
+  id: number,
+  x: number,
+  y: number,
+  owner: number,
+  placedAt: number,
+  explodeAt: number,
+  range: number,
+];
+
+/** Bonus compact : [id, x, y, kind]. */
+export type PowerupWire = [id: number, x: number, y: number, kind: PowerupType];
+
+/** Case d'explosion compacte : [x, y, kindCode]. */
+export type ExplosionCellWire = [x: number, y: number, kind: number];
+
+/** Explosion compacte : [id, ownerIndex (-1 si aucun), startedAt, expiresAt, cells]. */
+export type ExplosionWire = [
+  id: number,
+  owner: number,
+  startedAt: number,
+  expiresAt: number,
+  cells: ExplosionCellWire[],
+];
+
+/** État complet d'une manche (envoyé une seule fois au début). */
+export interface FullGameWire {
+  s: number;
+  c: number;
+  b: string;
+  p: FullPlayerWire[];
+  bo: BombWire[];
+  pu: PowerupWire[];
+  ex: ExplosionWire[];
+}
+
+/** Modifications incrémentales d'une manche en cours. */
+export interface GameDeltaWire {
+  /** Joueurs modifiés : [index, PlayerWire]. */
+  p?: Array<[index: number, player: PlayerWire]>;
+  /** Indices des blocs détruits. */
+  b?: number[];
+  /** Liste complète des bombes si elle a changé. */
+  bo?: BombWire[];
+  /** Liste complète des bonus si elle a changé. */
+  pu?: PowerupWire[];
+  /** Nouvelles explosions. */
+  exa?: ExplosionWire[];
+  /** Identifiants des explosions terminées. */
+  exr?: number[];
+}
+
+/** Patch d'un salon : seuls les champs présents ont changé. */
+export interface RoomPatch {
+  ph?: Phase;
+  h?: string | null;
+  m?: MemberView[];
+  r?: ResultView | null;
+  /** Nouvelle manche complète, ou null quand la manche est démontée. */
+  g?: FullGameWire | null;
+  /** Delta de la manche en cours. */
+  d?: GameDeltaWire;
+}
+
+/** Message de synchronisation incrémentale : rien n'est envoyé si rien ne change. */
+export interface PatchMessage {
+  t: 'patch';
+  /** Horodatage serveur (ms). */
+  n: number;
+  e?: GameEvent[];
+  p?: RoomPatch;
+}
+
 export interface PongMessage {
   t: 'pong';
   at: number;
@@ -337,7 +434,12 @@ export interface ErrorMessage {
   message: string;
 }
 
-export type ServerMessage = WelcomeMessage | StateMessage | PongMessage | ErrorMessage;
+export type ServerMessage =
+  | WelcomeMessage
+  | StateMessage
+  | PatchMessage
+  | PongMessage
+  | ErrorMessage;
 
 export interface CreateRoomResponse {
   code: string;

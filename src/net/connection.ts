@@ -6,6 +6,7 @@ import type {
   ServerMessage,
   WelcomeMessage,
 } from '../../shared/protocol.ts';
+import { applyRoomPatch } from '../../shared/sync.ts';
 import { ServerClock } from '../core/clock.ts';
 import type { RoomSession } from '../core/storage.ts';
 
@@ -36,8 +37,8 @@ const RECONNECT_DELAYS = [350, 700, 1100, 1600, 2200, 2800, 3200, 3200];
 /** Doit rester inférieur au délai de grâce serveur (15 s). */
 const RECONNECT_WINDOW_MS = 14_000;
 const HEARTBEAT_MS = 2000;
-const PING_EVERY_MS = 3000;
-const DEAD_AFTER_MS = 9000;
+const PING_EVERY_MS = 5000;
+const DEAD_AFTER_MS = 12_000;
 
 function networkError(message: string): ErrorMessage {
   return { t: 'error', code: 'SERVER_ERROR', message };
@@ -73,6 +74,8 @@ export class RoomConnection {
   private heartbeatTimer: number | null = null;
   private lastMessageAt = 0;
   private lastPingAt = 0;
+  /** Dernière vue complète/patchée connue du client. */
+  private room: RoomView | null = null;
 
   private readonly onVisibility = (): void => {
     if (document.visibilityState === 'visible' && this.phase === 'reconnecting') {
@@ -227,6 +230,7 @@ export class RoomConnection {
         this.offlineSince = 0;
         this.clearReconnectTimer();
         this.session = { playerId: message.you.playerId, token: message.you.token };
+        this.room = message.room;
         this.clock.reset(message.serverNow);
         this.startHeartbeat();
         this.opts.onWelcome(message, resumed);
@@ -235,7 +239,21 @@ export class RoomConnection {
       }
       case 'state': {
         if (!this.welcomed) return;
+        this.room = message.room;
         this.opts.onState(message.room, message.events ?? [], message.serverNow);
+        return;
+      }
+      case 'patch': {
+        if (!this.welcomed || !this.room) return;
+        if (message.p) {
+          try {
+            this.room = applyRoomPatch(this.room, message.p);
+          } catch {
+            // Patch incohérent : on ignore, le prochain welcome complet recalera l'état.
+            return;
+          }
+        }
+        this.opts.onState(this.room, message.e ?? [], message.n);
         return;
       }
       case 'pong': {

@@ -129,13 +129,15 @@ Worker  worker/index.ts
    │  ctx.exports.GameRoom.get(idFromName(code))
    ▼
 Durable Object  GameRoom (worker/room.ts)  ──  un par salon
-   │  boucle tick 33 ms, diffusion ~20 Hz + à chaque événement
+   │  boucle tick 33 ms, patchs différentiels uniquement quand l'état change
    ▼
 GameEngine (worker/engine.ts)  ──  simulation pure, autoritaire, testée
 ```
 
-- **Serveur autoritaire** : les clients n'envoient que des intentions (`input`, `bomb`, `emote`, `start`, `replay`, `toLobby`, `setColor`, `leave`). Le salon valide (hôte, phase, couleur, nom, capacité) puis simule et diffuse l'état complet.
+- **Serveur autoritaire** : les clients n'envoient que des intentions (`input`, `bomb`, `emote`, `start`, `replay`, `toLobby`, `setColor`, `leave`). Le salon valide (hôte, phase, couleur, nom, capacité) puis simule.
+- **Synchronisation minimale** : le `welcome` (et la reconnexion) envoie la vue complète ; ensuite le salon ne diffuse que les différences sous forme de patchs compacts (`shared/sync.ts`). Un joueur ne reçoit que son déplacement (12 nombres), les blocs détruits, les bombes/bonus/explosions ajoutés ou retirés, et rien du tout quand la partie est immobile.
 - **Horloge et interpolation** : les déplacements et explosions portent des horodatages serveur ; le client estime l'heure serveur par `welcome` + `ping/pong` et extrapole les positions entre deux instantanés. Les effets (particules, secousses, bulles d'émote) sont locaux.
+- **Rendu léger** : le décor (sol, murs, blocs) est mis en cache hors écran et recopié en un seul `drawImage`, les explosions utilisent 14 sprites pré-rendus (un `drawImage` par case au lieu de dizaines de `fillRect`), les halos de bonus et les sprites sont générés directement en `ImageData`, et les allocations par frame (maps, tris, dégradés) sont supprimées.
 - **Reconnexion** : à la première connexion, le salon attribue un `playerId` et un jeton de session aléatoires. Le client les conserve dans le `sessionStorage` de l'onglet. En cas de coupure, le salon garde la place 15 s (le Kita reste dans l'arène, immobile) ; le client tente de se reconnecter avec backoff (fenêtre 14 s) et un heartbeat applicatif détecte les sockets morts. Passé ce délai, le joueur est retiré ou éliminé.
 - **Hôte** : le premier joueur connecté est hôte. S'il se déconnecte ou part, l'hôte est transféré au premier joueur connecté suivant. L'hôte peut lancer, rejouer et revenir au salon.
 - **Durable Objects** : un seul DO par code de salon, état en mémoire (pas de base de données). Le stockage SQLite du DO est déclaré dans la configuration, ce qui permet d'évoluer vers de la persistance si besoin.
@@ -147,7 +149,8 @@ cloudflare.config.ts        Configuration Worker / Durable Object pour `cf`
 index.html                  Coquille SPA, métadonnées, OG image
 vite.config.ts              Plugins Vite+ / Cloudflare, fmt, lint, tests
 shared/
-  protocol.ts               Constantes, types réseau, couleurs, émotes, validations
+  protocol.ts               Constantes, types réseau (dont patchs compacts), couleurs, émotes, validations
+  sync.ts                   Calcul des patchs (serveur) et application côté client
   map.ts                    Grille, murs, coins de départ, cases protégées
 worker/
   index.ts                  Routes HTTP + upgrade WebSocket, création de salon
@@ -178,6 +181,7 @@ src/
   ui/results.ts             Fenêtre de fin de manche, bilan, émotes, actions hôte
   ui/artUi.ts, dom.ts, page.ts   Aides UI et icônes SVG
 shared/protocol.test.ts     Tests des validations (9 tests)
+shared/sync.test.ts         Tests des patchs différentiels (7 tests)
 scripts/
   ws-smoke.mjs              Test de fumée de bout en bout
   preview-sprites.mjs       Planche PNG des Kitas
@@ -186,9 +190,10 @@ scripts/
 
 ## Tests et validations
 
-- `pnpm test` : **32 tests** (moteur de jeu + validations partagées).
+- `pnpm test` : **39 tests** (moteur de jeu, validations partagées et synchronisation).
   - Moteur : génération de carte, compte à rebours, déplacements, collisions, demi-tour, vitesse, bombes, limite de bombes, bombe posée en mouvement, sortie de sa propre bombe, réactions en chaîne, match nul, flammes persistantes, destruction de blocs, bonus et plafonds, abandons, nettoyage des explosions, entrées invalides.
   - Partagé : pseudos (accents, longueur, caractères interdits, nettoyage), codes de salon, couleurs, directions, émotes.
+  - Synchronisation : absence de patch sans changement, déplacement compact, blocs/bombes/bonus/explosions, suppressions, nouvelle manche, nettoyage du salon, membres/hôte/résultat.
 - `pnpm check` : format, lint et types sans erreur ni avertissement (Vite+ 1.11 embarque déjà tsrs pour le check typé).
 - `pnpm typecheck` : `tsrs -b` réussi sur les trois projets `tsconfig` (app, worker, node), ainsi que `pnpm exec tsrs -b --fast`.
 - `pnpm build` : build de production réussi (front + Worker + config Durable Object).
