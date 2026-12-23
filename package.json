@@ -1,0 +1,39 @@
+{
+  "name": "kita-boom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kita Boom — bomberman multijoueur en ligne avec des Kitas, moitié girafes, moitié cochons.",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "cf workers types && tsrs -b && cf build",
+    "preview": "vp preview",
+    "deploy": "tsrs -b && cf deploy",
+    "check": "cf workers types && vp check",
+    "test": "vp test run",
+    "typecheck": "cf workers types && tsrs -b",
+    "smoke": "node scripts/ws-smoke.mjs",
+    "art:sprites": "node scripts/preview-sprites.mjs .preview/kita.png",
+    "art:scene": "node scripts/preview-scene.mjs .preview/scene.png"
+  },
+  "dependencies": {
+    "@fontsource/outfit": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@types/node": "^26.6.12",
+    "cf": "^1.3.0",
+    "tsrs": "^7.1.0",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.30.1",
+      "onFail": "download"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+# Logs
+logs
+*.log
+pnpm-debug.log*
+npm-debug.log*
+
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+*.local
+
+# Cloudflare / Wrangler
+.cloudflare
+.wrangler
+.dev.vars*
+.env*
+!.env.example
+
+# Aperçus locaux (scripts art:sprites / art:scene)
+.preview
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

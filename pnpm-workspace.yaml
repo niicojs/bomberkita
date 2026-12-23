@@ -1,0 +1,9 @@
+allowBuilds:
+  workerd: true
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+minimumReleaseAgeExclude:
+  - '@cloudflare/vite-plugin@2.2.3'
+overrides:
+  vite@*: 'catalog:'
