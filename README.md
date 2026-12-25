@@ -102,19 +102,19 @@ pnpm deploy               # vérifie les types, construit et déploie
 - **Manche unique** : le dernier Kita en vie gagne. Si tout le monde explose en même temps, c'est un match nul. Aucun timer de manche.
 - **Bombe** : mèche de 2,5 s, explose en croix, portée de base 2 (max 6), 1 bombe simultanée au départ (max 5). La bombe bloque le passage ; son poseur peut sortir de sa case mais pas y re-rentrer. Les explosions déclenchent les autres bombes en chaîne et s'arrêtent sur les murs ; elles détruisent le premier bloc destructible de chaque bras.
 - **Dégâts** : les explosions blessent tout le monde, y compris le poseur. Un joueur est touché s'il est sur une case en feu, y compris au milieu d'un déplacement (cases de départ ou d'arrivée du trajet).
-- **Bonus** : 42 % de chance par bloc détruit, répartis équitablement entre `+ bombe`, `+ portée` et `+ vitesse` (3 niveaux de vitesse : 125 → 110 → 96 → 84 ms par case). Les bonus restent au sol sous les explosions.
+- **Bonus** : 42 % de chance par bloc détruit, répartis équitablement entre `+ bombe`, `+ portée` et `+ vitesse` (3 niveaux de vitesse : 125 → 110 → 96 → 84 ms par case). Les bonus restent au sol sous les explosions. Quand un joueur est éliminé (explosion ou abandon), tous les bonus qu'il avait amassés s'éparpillent sur des cases libres de la carte, hors flammes et bombes : les autres joueurs peuvent les ramasser.
 - **Déplacements** : d'une case à l'autre, avec demi-tour immédiat possible en plein trajet. On peut traverser les autres Kitas.
 - **Compte à rebours** : 3,4 s (`Prêt ?`, `3`, `2`, `1`, `GO !`). Les directions maintenues sont mémorisées pour partir au GO ; les bombes sont ignorées avant le GO.
 - **Fin de manche** : l'hôte peut **Rejouer** (avec les joueurs connectés, 2 minimum) ou **Retour au salon** pour rouvrir les inscriptions. Les joueurs éliminés restent spectateurs et peuvent envoyer des émotes.
 
 ### Contrôles
 
-| Action          | Ordinateur                                                                            | Téléphone                                                                    |
-| --------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Action          | Ordinateur                                                                            | Téléphone                                                                             |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Se déplacer     | Flèches directionnelles, ou `Z Q S D` (touches physiques WASD, donc AZERTY et QWERTY) | Joystick virtuel en bas à gauche : poser le doigt et glisser dans la direction voulue |
-| Poser une bombe | `Espace` ou `E`                                                                       | Gros bouton **BOMBE** en bas à droite                                        |
-| Émotes          | Bouton **Émotes** dans la barre supérieure                                            | Même bouton (icône sourire)                                                  |
-| Quitter         | Bouton **Quitter**                                                                    | Icône sortie dans la barre supérieure                                        |
+| Poser une bombe | `Espace` ou `E`                                                                       | Gros bouton **BOMBE** en bas à droite                                                 |
+| Émotes          | Bouton **Émotes** dans la barre supérieure                                            | Même bouton (icône sourire)                                                           |
+| Quitter         | Bouton **Quitter**                                                                    | Icône sortie dans la barre supérieure                                                 |
 
 En vue mobile, l'écran est prévu pour le portrait ; en paysage, le joystick et le bouton bombe se superposent aux coins de l'arène pour laisser de la place au terrain. Le joystick et le bouton bombe sont désactivés dès qu'un joueur est éliminé.
 

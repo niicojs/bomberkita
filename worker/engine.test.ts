@@ -537,6 +537,120 @@ describe('Blocs et bonus', () => {
   });
 });
 
+describe('Bonus des joueurs éliminés', () => {
+  it('éparpille les bonus amassés sur des cases libres quand un joueur est tué', () => {
+    const engine = createEngine({ playerIds: ['a', 'b', 'c'], rng: () => 0.99 });
+    const a = engine.players[0]!;
+    a.bombs = BASE_BOMBS + 2;
+    a.range = BASE_RANGE + 1;
+    a.speed = 2;
+
+    engine.requestBomb('a', T0);
+    engine.tick(T0);
+    const events = engine.tick(T0 + BOMB_FUSE_MS);
+    expect(events.map((event) => event.k)).toEqual(['boom', 'death']);
+    expect(engine.finished).toBe(false);
+
+    const view = engine.toView();
+    const dead = view.players.find((player) => player.id === 'a')!;
+    expect(dead.alive).toBe(false);
+    expect(dead).toMatchObject({ bombs: BASE_BOMBS, range: BASE_RANGE, speed: 0 });
+
+    expect(view.powerups).toHaveLength(5);
+    expect(view.powerups.filter((powerup) => powerup.kind === 'bomb')).toHaveLength(2);
+    expect(view.powerups.filter((powerup) => powerup.kind === 'range')).toHaveLength(1);
+    expect(view.powerups.filter((powerup) => powerup.kind === 'speed')).toHaveLength(2);
+
+    const flameCells = new Set(
+      view.explosions.flatMap((explosion) => explosion.cells.map((cell) => `${cell.x},${cell.y}`)),
+    );
+    const occupied = new Set(
+      view.players
+        .filter((player) => player.alive)
+        .flatMap((player) => [`${player.fromX},${player.fromY}`, `${player.toX},${player.toY}`]),
+    );
+    const seen = new Set<string>();
+    for (const powerup of view.powerups) {
+      const key = `${powerup.x},${powerup.y}`;
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+      expect(isHardWall(powerup.x, powerup.y)).toBe(false);
+      expect(view.blocks[tileIndex(powerup.x, powerup.y)]).toBe('0');
+      expect(flameCells.has(key)).toBe(false);
+      expect(occupied.has(key)).toBe(false);
+    }
+  });
+
+  it('laisse un autre joueur ramasser un bonus tombé d’un joueur tué', () => {
+    const engine = createEngine({ playerIds: ['a', 'b', 'c'], rng: () => 0.99 });
+    const a = engine.players[0]!;
+    a.range = BASE_RANGE + 1;
+
+    engine.requestBomb('a', T0);
+    engine.tick(T0);
+    engine.tick(T0 + BOMB_FUSE_MS);
+
+    const dropped = engine.toView().powerups[0]!;
+    // La bombe avait une portée de 3 : (4,1) est encore en feu, le bonus tombe en (5,1).
+    expect(dropped).toMatchObject({ x: 5, y: 1, kind: 'range' });
+
+    // Les flammes sont éteintes : B se place juste à gauche du bonus et avance dessus.
+    const later = T0 + BOMB_FUSE_MS + EXPLOSION_MS + 10;
+    const b = engine.players[1]!;
+    b.fromX = 4;
+    b.toX = 4;
+    b.fromY = 1;
+    b.toY = 1;
+    b.moveStart = later;
+    b.moveEnd = later;
+
+    engine.setInput('b', DIR_RIGHT);
+    engine.tick(later);
+    engine.setInput('b', -1);
+    const collected = engine.tick(later + MOVE_MS_BY_SPEED[0]);
+    expect(collected).toEqual([{ k: 'powerup', pid: 'b', kind: 'range' }]);
+    expect(engine.toView().powerups).toHaveLength(0);
+    expect(playerView(engine, 'b')).toMatchObject({ range: BASE_RANGE + 1 });
+    expect(engine.finished).toBe(false);
+  });
+
+  it('libère aussi les bonus d’un joueur éliminé sans écraser ceux déjà au sol', () => {
+    const engine = createEngine({ playerIds: ['a', 'b', 'c'], rng: () => 0.99 });
+    engine.powerups.push({ id: 500, x: 4, y: 1, kind: 'range' });
+    const a = engine.players[0]!;
+    a.bombs = BASE_BOMBS + 1;
+    a.range = MAX_RANGE;
+
+    const events = engine.eliminate('a', T0 + 10);
+    expect(events).toEqual([{ k: 'death', pid: 'a' }]);
+
+    const view = engine.toView();
+    // 1 bonus + 4 portée libérés, en plus du bonus déjà présent.
+    expect(view.powerups).toHaveLength(6);
+    expect(view.powerups.find((powerup) => powerup.id === 500)).toMatchObject({
+      x: 4,
+      y: 1,
+      kind: 'range',
+    });
+    expect(view.powerups.filter((powerup) => powerup.kind === 'bomb')).toHaveLength(1);
+    expect(view.powerups.filter((powerup) => powerup.kind === 'range')).toHaveLength(5);
+    expect(new Set(view.powerups.map((powerup) => `${powerup.x},${powerup.y}`)).size).toBe(6);
+    expect(view.players.find((player) => player.id === 'a')).toMatchObject({
+      alive: false,
+      bombs: BASE_BOMBS,
+      range: BASE_RANGE,
+      speed: 0,
+    });
+  });
+
+  it('ne fait rien tomber quand le joueur éliminé n’avait aucun bonus', () => {
+    const engine = createEngine({ playerIds: ['a', 'b', 'c'] });
+    engine.eliminate('a', T0 + 10);
+    expect(engine.toView().powerups).toHaveLength(0);
+    expect(engine.players[0]).toMatchObject({ bombs: BASE_BOMBS, range: BASE_RANGE, speed: 0 });
+  });
+});
+
 describe('Abandons et éliminations', () => {
   it('élimine un joueur parti et laisse les autres continuer', () => {
     const engine = createEngine({ playerIds: ['a', 'b', 'c'] });

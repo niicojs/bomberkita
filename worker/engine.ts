@@ -173,10 +173,7 @@ export class GameEngine {
     const player = this.playerById.get(playerId);
     if (!player || !player.alive) return this.drainEvents();
 
-    player.alive = false;
-    player.inputDir = -1;
-    player.wantBomb = false;
-    this.pending.push({ k: 'death', pid: player.id });
+    this.killPlayer(player, now);
     this.checkRoundEnd(now);
     return this.drainEvents();
   }
@@ -479,10 +476,68 @@ export class GameEngine {
         flames.has(tileIndex(player.fromX, player.fromY)) ||
         flames.has(tileIndex(player.toX, player.toY));
       if (!onFlame) continue;
-      player.alive = false;
-      player.inputDir = -1;
-      player.wantBomb = false;
-      this.pending.push({ k: 'death', pid: player.id });
+      this.killPlayer(player, now);
+    }
+  }
+
+  /**
+   * Élimine un joueur et fait s'éparpiller ses bonus amassés sur des cases
+   * libres de la carte, où les autres joueurs pourront les ramasser.
+   */
+  private killPlayer(player: EnginePlayer, now: number): void {
+    player.alive = false;
+    player.inputDir = -1;
+    player.wantBomb = false;
+    this.scatterBonuses(player, now);
+    this.pending.push({ k: 'death', pid: player.id });
+  }
+
+  private scatterBonuses(player: EnginePlayer, now: number): void {
+    const drops: PowerupType[] = [];
+    for (let i = BASE_BOMBS; i < player.bombs; i++) drops.push('bomb');
+    for (let i = BASE_RANGE; i < player.range; i++) drops.push('range');
+    for (let i = 0; i < player.speed; i++) drops.push('speed');
+
+    // Le joueur emporte ses bonus dans la tombe : ses statistiques redeviennent celles de base.
+    player.bombs = BASE_BOMBS;
+    player.range = BASE_RANGE;
+    player.speed = 0;
+    if (drops.length === 0) return;
+
+    const forbidden = new Set<number>();
+    for (const explosion of this.explosions) {
+      if (explosion.expiresAt <= now) continue;
+      for (const cell of explosion.cells) forbidden.add(tileIndex(cell.x, cell.y));
+    }
+    for (const bomb of this.bombs) forbidden.add(tileIndex(bomb.x, bomb.y));
+    for (const powerup of this.powerups) forbidden.add(tileIndex(powerup.x, powerup.y));
+    for (const other of this.players) {
+      if (!other.alive) continue;
+      forbidden.add(tileIndex(other.fromX, other.fromY));
+      forbidden.add(tileIndex(other.toX, other.toY));
+    }
+
+    const freeCells: Array<{ x: number; y: number }> = [];
+    for (let y = 1; y < GRID_H - 1; y++) {
+      for (let x = 1; x < GRID_W - 1; x++) {
+        if (isHardWall(x, y) || this.blockAt(x, y)) continue;
+        if (forbidden.has(tileIndex(x, y))) continue;
+        freeCells.push({ x, y });
+      }
+    }
+
+    // Mélange de Fisher-Yates avec le générateur du moteur (déterministe en test).
+    for (let i = freeCells.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      const tmp = freeCells[i]!;
+      freeCells[i] = freeCells[j]!;
+      freeCells[j] = tmp;
+    }
+
+    const count = Math.min(drops.length, freeCells.length);
+    for (let i = 0; i < count; i++) {
+      const cell = freeCells[i]!;
+      this.powerups.push({ id: this.nextId++, x: cell.x, y: cell.y, kind: drops[i]! });
     }
   }
 

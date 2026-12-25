@@ -156,10 +156,7 @@ export class LandingPage implements Page {
     // Écran 1 : choix explicite entre créer et rejoindre.
     this.choiceScreen = div(
       'landing-choice',
-      h('p', 'eyebrow landing-choice-eyebrow', [
-        icon('door', 15),
-        span('', 'Prêt à exploser ?'),
-      ]),
+      h('p', 'eyebrow landing-choice-eyebrow', [icon('door', 15), span('', 'Prêt à exploser ?')]),
       h('h2', 'landing-choice-title', 'Que veux-tu faire ?'),
       button(
         'choice-btn choice-btn--create',
@@ -296,12 +293,7 @@ export class LandingPage implements Page {
       [icon('arrowLeft', 15), span('btn-label', 'Retour')],
       () => this.showStep('home'),
     );
-    return div(
-      'step-head',
-      back,
-      h('h2', 'step-title', title),
-      h('p', 'step-subtitle', subtitle),
-    );
+    return div('step-head', back, h('h2', 'step-title', title), h('p', 'step-subtitle', subtitle));
   }
 
   private showStep(step: LandingStep): void {
