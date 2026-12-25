@@ -13,8 +13,10 @@ import {
   MAX_BOMBS,
   MAX_RANGE,
   MAX_SPEED_LEVEL,
+  MAP_THEMES,
   MOVE_MS_BY_SPEED,
   type Dir,
+  type MapTheme,
   type PlayerView,
 } from '../shared/protocol.ts';
 import { isHardWall, isProtectedCell, tileIndex } from '../shared/map.ts';
@@ -83,11 +85,69 @@ describe('Génération de la carte', () => {
   });
 
   it('est déterministe pour une même graine', () => {
-    const first = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 77 }).toView().blocks;
-    const second = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 77 }).toView().blocks;
-    const other = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 78 }).toView().blocks;
-    expect(first).toBe(second);
-    expect(first).not.toBe(other);
+    const first = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 77 }).toView();
+    const second = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 77 }).toView();
+    const other = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 78 }).toView();
+    expect(first).toEqual(second);
+    expect(first.theme).toBe(second.theme);
+    expect(`${first.theme}:${first.blocks}`).not.toBe(`${other.theme}:${other.blocks}`);
+  });
+
+  it('tire aléatoirement l’un des trois styles de carte', () => {
+    const themes = new Set<MapTheme>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const view = new GameEngine({ playerIds: ['a', 'b'], now: T0, seed }).toView();
+      expect(MAP_THEMES).toContain(view.theme);
+      themes.add(view.theme);
+    }
+    expect(themes).toEqual(new Set(MAP_THEMES));
+  });
+
+  it('respecte les règles de génération pour chaque style', () => {
+    for (const theme of MAP_THEMES) {
+      for (const seed of [1, 77, 1234, 9999]) {
+        const view = new GameEngine({
+          playerIds: ['a', 'b', 'c', 'd'],
+          now: T0,
+          seed,
+          theme,
+        }).toView();
+        expect(view.theme).toBe(theme);
+        expect(view.blocks).toHaveLength(GRID_W * GRID_H);
+        let blockCount = 0;
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            const block = view.blocks[tileIndex(x, y)];
+            if (isHardWall(x, y) || isProtectedCell(x, y)) {
+              expect(block, `${theme} (${x},${y})`).toBe('0');
+            } else if (block === '1') {
+              blockCount += 1;
+            }
+          }
+        }
+        expect(blockCount, `${theme} graine ${seed}`).toBeGreaterThan(45);
+        expect(blockCount, `${theme} graine ${seed}`).toBeLessThan(95);
+      }
+    }
+  });
+
+  it('peut imposer un style précis et le conserve dans la vue', () => {
+    const engine = new GameEngine({
+      playerIds: ['a', 'b'],
+      now: T0,
+      seed: 5,
+      theme: 'minecraft',
+    });
+    expect(engine.theme).toBe('minecraft');
+    expect(engine.toView().theme).toBe('minecraft');
+  });
+
+  it('donne des dispositions différentes selon le style', () => {
+    const layouts = MAP_THEMES.map(
+      (theme) =>
+        new GameEngine({ playerIds: ['a', 'b'], now: T0, seed: 1234, theme }).toView().blocks,
+    );
+    expect(new Set(layouts).size).toBe(MAP_THEMES.length);
   });
 });
 

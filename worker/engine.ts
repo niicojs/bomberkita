@@ -11,6 +11,7 @@ import {
   MAX_BOMBS,
   MAX_PLAYERS,
   MAX_RANGE,
+  MAP_THEMES,
   MAX_SPEED_LEVEL,
   MOVE_MS_BY_SPEED,
   POWERUP_CHANCE,
@@ -24,6 +25,7 @@ import {
   type GameEvent,
   type GameView,
   type InputDir,
+  type MapTheme,
   type PlayerView,
   type PowerupType,
   type PowerupView,
@@ -44,6 +46,8 @@ export interface GameEngineOptions {
   now: number;
   seed?: number;
   countdownMs?: number;
+  /** Style de carte imposé (sinon tiré au sort parmi les trois styles). */
+  theme?: MapTheme;
   /** Générateur aléatoire injectable (tests). */
   rng?: () => number;
   /** Grille personnalisée pour les tests : '1' = bloc destructible, '0' = sol. */
@@ -53,6 +57,8 @@ export interface GameEngineOptions {
 const END_KINDS: readonly ExplosionCellKind[] = ['end-up', 'end-right', 'end-down', 'end-left'];
 const MID_KINDS: readonly ExplosionCellKind[] = ['v', 'h', 'v', 'h'];
 const BLOCK_FILL_RATE = 0.7;
+const MINECRAFT_FILL_RATE = 0.52;
+const JUNGLE_FILL_RATE = 0.82;
 
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -71,6 +77,14 @@ function randomSeed(): number {
   return values[0] ?? 0x9e3779b9;
 }
 
+/** Tire un style de carte (déterministe si une graine est fournie, aléatoire sinon). */
+function pickTheme(seed: number | undefined): MapTheme {
+  const unit =
+    seed !== undefined ? mulberry32((seed >>> 0) ^ 0x51ed270b)() : randomSeed() / 0x1_0000_0000;
+  const index = Math.min(MAP_THEMES.length - 1, Math.floor(unit * MAP_THEMES.length));
+  return MAP_THEMES[index]!;
+}
+
 /**
  * Simulation autoritaire d'une manche de Kita Boom.
  * Pure : aucun timer, aucun accès réseau. Le salon appelle `tick(now)` à intervalle régulier.
@@ -78,6 +92,7 @@ function randomSeed(): number {
 export class GameEngine {
   readonly startedAt: number;
   readonly countdownEndsAt: number;
+  readonly theme: MapTheme;
   readonly players: EnginePlayer[];
   readonly bombs: BombView[] = [];
   readonly powerups: PowerupView[] = [];
@@ -105,6 +120,7 @@ export class GameEngine {
 
     this.startedAt = now;
     this.countdownEndsAt = now + (options.countdownMs ?? COUNTDOWN_MS);
+    this.theme = options.theme ?? pickTheme(options.seed);
     this.rng =
       options.rng ?? mulberry32(options.seed !== undefined ? options.seed >>> 0 : randomSeed());
     this.blocks = new Uint8Array(GRID_W * GRID_H);
@@ -215,6 +231,7 @@ export class GameEngine {
     return {
       startedAt: this.startedAt,
       countdownEndsAt: this.countdownEndsAt,
+      theme: this.theme,
       blocks,
       players: this.players.map((player) => this.playerView(player)),
       bombs: this.bombs.map((bomb) => ({ ...bomb })),
@@ -231,10 +248,72 @@ export class GameEngine {
   /* ------------------------------------------------------------------ */
 
   private generateBlocks(): void {
+    if (this.theme === 'minecraft') {
+      this.generateMinecraft();
+      return;
+    }
+    if (this.theme === 'jungle') {
+      this.generateJungle();
+      return;
+    }
     for (let y = 1; y < GRID_H - 1; y++) {
       for (let x = 1; x < GRID_W - 1; x++) {
         if (isHardWall(x, y) || isProtectedCell(x, y)) continue;
         if (this.rng() < BLOCK_FILL_RATE) this.blocks[tileIndex(x, y)] = 1;
+      }
+    }
+  }
+
+  /** Style Minecraft : blocs regroupés en amas (collines) plutôt qu'un semis uniforme. */
+  private generateMinecraft(): void {
+    for (let y = 1; y < GRID_H - 1; y++) {
+      for (let x = 1; x < GRID_W - 1; x++) {
+        if (isHardWall(x, y) || isProtectedCell(x, y)) continue;
+        if (this.rng() < MINECRAFT_FILL_RATE) this.blocks[tileIndex(x, y)] = 1;
+      }
+    }
+    // Deux passes de prolifération : une case vide entourée de deux blocs ou plus
+    // se remplit avec une forte probabilité, ce qui forme des grappes organiques.
+    for (let pass = 0; pass < 2; pass++) {
+      const snapshot = this.blocks.slice();
+      for (let y = 1; y < GRID_H - 1; y++) {
+        for (let x = 1; x < GRID_W - 1; x++) {
+          const index = tileIndex(x, y);
+          if (snapshot[index] === 1) continue;
+          if (isHardWall(x, y) || isProtectedCell(x, y)) continue;
+          let neighbors = 0;
+          if (snapshot[tileIndex(x - 1, y)] === 1) neighbors += 1;
+          if (snapshot[tileIndex(x + 1, y)] === 1) neighbors += 1;
+          if (snapshot[tileIndex(x, y - 1)] === 1) neighbors += 1;
+          if (snapshot[tileIndex(x, y + 1)] === 1) neighbors += 1;
+          if (neighbors >= 2 && this.rng() < 0.55) this.blocks[index] = 1;
+        }
+      }
+    }
+  }
+
+  /** Style jungle : feuillage dense percé de petites clairières. */
+  private generateJungle(): void {
+    for (let y = 1; y < GRID_H - 1; y++) {
+      for (let x = 1; x < GRID_W - 1; x++) {
+        if (isHardWall(x, y) || isProtectedCell(x, y)) continue;
+        if (this.rng() < JUNGLE_FILL_RATE) this.blocks[tileIndex(x, y)] = 1;
+      }
+    }
+    const clearingCount = 2 + Math.floor(this.rng() * 2);
+    for (let i = 0; i < clearingCount; i++) {
+      const cx = 2 + Math.floor(this.rng() * (GRID_W - 4));
+      const cy = 2 + Math.floor(this.rng() * (GRID_H - 4));
+      const radius = this.rng() < 0.75 ? 1 : 2;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) > radius) continue;
+          const x = cx + dx;
+          const y = cy + dy;
+          if (x <= 0 || y <= 0 || x >= GRID_W - 1 || y >= GRID_H - 1) continue;
+          if (isHardWall(x, y) || isProtectedCell(x, y)) continue;
+          this.blocks[tileIndex(x, y)] = 0;
+        }
       }
     }
   }

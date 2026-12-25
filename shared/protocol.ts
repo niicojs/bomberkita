@@ -8,6 +8,25 @@ export const ROOM_CODE_LENGTH = 4;
 /** Alphabet sans I, O, 0 et 1 pour éviter les confusions à la saisie. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+/** Styles de carte tirés au sort à chaque manche. */
+export const MAP_THEMES = ['station', 'minecraft', 'jungle'] as const;
+export type MapTheme = (typeof MAP_THEMES)[number];
+
+export function isMapTheme(value: unknown): value is MapTheme {
+  return value === 'station' || value === 'minecraft' || value === 'jungle';
+}
+
+export function mapThemeLabel(theme: MapTheme): string {
+  switch (theme) {
+    case 'minecraft':
+      return 'Minecraft';
+    case 'jungle':
+      return 'Jungle';
+    default:
+      return 'Station';
+  }
+}
+
 export const GRID_W = 15;
 export const GRID_H = 13;
 export const TILE = 16;
@@ -244,6 +263,8 @@ export interface ExplosionView {
 export interface GameView {
   startedAt: number;
   countdownEndsAt: number;
+  /** Style visuel et motif de génération de la carte. */
+  theme: MapTheme;
   /** Grille aplatie (y * GRID_W + x) : '1' = bloc destructible, '0' = sol. */
   blocks: string;
   players: PlayerView[];
@@ -378,6 +399,8 @@ export type ExplosionWire = [
 export interface FullGameWire {
   s: number;
   c: number;
+  /** Style de la carte. */
+  th: MapTheme;
   b: string;
   p: FullPlayerWire[];
   bo: BombWire[];

@@ -158,6 +158,7 @@ function toFullGame(game: GameView): FullGameWire {
   return {
     s: game.startedAt,
     c: game.countdownEndsAt,
+    th: game.theme,
     b: game.blocks,
     p: game.players.map((player): FullPlayerWire => {
       const wire = toPlayerWire(player);
@@ -177,6 +178,7 @@ function fromFullGame(wire: FullGameWire): GameView {
   return {
     startedAt: wire.s,
     countdownEndsAt: wire.c,
+    theme: wire.th,
     blocks: wire.b,
     players,
     bombs: wire.bo.map((bomb) => fromBombWire(bomb, players)),
@@ -350,6 +352,7 @@ export function diffRoom(prev: RoomView, next: RoomView): RoomPatch | null {
     changed = true;
   } else if (
     prevGame.startedAt !== nextGame.startedAt ||
+    prevGame.theme !== nextGame.theme ||
     prevGame.blocks.length !== nextGame.blocks.length
   ) {
     patch.g = toFullGame(nextGame);

@@ -15,7 +15,7 @@ import {
   type RoomView,
 } from '../../shared/protocol.ts';
 import { art } from './art.ts';
-import { BLOCK_PALETTE, EXPLOSION_COLORS } from './tiles.ts';
+import { EXPLOSION_COLORS, THEME_TILES } from './tiles.ts';
 
 interface Particle {
   x: number;
@@ -30,13 +30,6 @@ interface Particle {
 }
 
 const MAX_PARTICLES = 160;
-const DEBRIS_COLORS = [
-  BLOCK_PALETTE.l!,
-  BLOCK_PALETTE.b!,
-  BLOCK_PALETTE.h!,
-  BLOCK_PALETTE.d!,
-  BLOCK_PALETTE.D!,
-];
 const EMBER_COLORS = [
   EXPLOSION_COLORS.inner,
   EXPLOSION_COLORS.mid,
@@ -164,7 +157,7 @@ export class GameRenderer {
         if (this.prevBlocks[i] === '1' && game.blocks[i] === '0') {
           const x = i % GRID_W;
           const y = Math.floor(i / GRID_W);
-          this.spawnBlockDebris(x, y, 4);
+          this.spawnBlockDebris(x, y, 4, game.theme);
         }
       }
     }
@@ -256,7 +249,8 @@ export class GameRenderer {
     this.particles.push(particle);
   }
 
-  private spawnBlockDebris(tx: number, ty: number, count: number): void {
+  private spawnBlockDebris(tx: number, ty: number, count: number, theme: GameView['theme']): void {
+    const palette = THEME_TILES[theme].debris;
     const cx = tx * TILE + 8;
     const cy = ty * TILE + 8;
     for (let i = 0; i < count; i++) {
@@ -269,7 +263,7 @@ export class GameRenderer {
         vy: Math.sin(angle) * speed - 22,
         life: 0.35 + Math.random() * 0.3,
         maxLife: 0.65,
-        color: DEBRIS_COLORS[Math.floor(Math.random() * DEBRIS_COLORS.length)] ?? '#e97b54',
+        color: palette[Math.floor(Math.random() * palette.length)] ?? '#e97b54',
         size: Math.random() < 0.35 ? 2 : 1,
         gravity: 110,
       });
@@ -358,12 +352,13 @@ export class GameRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
 
-    // Fond (visible pendant les secousses).
-    ctx.fillStyle = '#0e0a1e';
-    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
     const room = this.room;
     const game = room?.game;
+
+    // Fond (visible pendant les secousses).
+    ctx.fillStyle = THEME_TILES[game?.theme ?? 'station'].background;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
     if (!room || !game) {
       this.ensureBackground(null);
       ctx.drawImage(this.bgCanvas, 0, 0);
@@ -503,22 +498,23 @@ export class GameRenderer {
 
   /** Reconstruit le cache du décor uniquement quand la grille de blocs change. */
   private ensureBackground(game: GameView | null): void {
-    const key = game ? game.blocks : '\0';
+    const key = game ? `${game.theme}:${game.blocks}` : '\0';
     if (this.bgKey === key) return;
     this.bgKey = key;
     const bg = this.bgCtx;
     if (!bg) return;
+    const tiles = art.getTheme(game?.theme ?? 'station');
     bg.setTransform(1, 0, 0, 1, 0, 0);
     for (let y = 0; y < GRID_H; y++) {
       for (let x = 0; x < GRID_W; x++) {
         const px = x * TILE;
         const py = y * TILE;
         if (isHardWall(x, y)) {
-          bg.drawImage(art.wall, px, py);
+          bg.drawImage(tiles.wall, px, py);
           continue;
         }
-        bg.drawImage((x + y) % 2 === 0 ? art.floorA : art.floorB, px, py);
-        if (game && game.blocks[tileIndex(x, y)] === '1') bg.drawImage(art.block, px, py);
+        bg.drawImage((x + y) % 2 === 0 ? tiles.floorA : tiles.floorB, px, py);
+        if (game && game.blocks[tileIndex(x, y)] === '1') bg.drawImage(tiles.block, px, py);
       }
     }
   }

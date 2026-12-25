@@ -58,6 +58,7 @@ function makeRoom(): RoomView {
     game: {
       startedAt: 1000,
       countdownEndsAt: 4400,
+      theme: 'station',
       blocks: blocks.join(''),
       players: [makePlayer('a', 1, 1), makePlayer('b', 13, 11)],
       bombs: [],
@@ -217,6 +218,22 @@ describe('Synchronisation incrémentale', () => {
     expect(endPatch.ph).toBe('lobby');
     expect(endPatch.g).toBeNull();
     expect(applyRoomPatch(next, roundTrip(endPatch))).toEqual(lobby);
+  });
+
+  it('renvoie une manche complète quand le style de carte change', () => {
+    const prev = makeRoom();
+    const next = structuredClone(prev);
+    next.game!.theme = 'jungle';
+    next.game!.blocks = '0'.repeat(GRID_W * GRID_H);
+
+    const patch = diffRoom(prev, next)!;
+    expect(patch.g).toBeDefined();
+    expect(patch.g?.th).toBe('jungle');
+    expect(patch.d).toBeUndefined();
+
+    const applied = applyRoomPatch(prev, roundTrip(patch));
+    expect(applied.game?.theme).toBe('jungle');
+    expect(applied).toEqual(next);
   });
 
   it('synchronise membres, hôte et résultat', () => {

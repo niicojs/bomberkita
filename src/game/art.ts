@@ -1,29 +1,34 @@
-import type { Dir, EmoteId, ExplosionCellKind, PowerupType } from '../../shared/protocol.ts';
+import {
+  MAP_THEMES,
+  type Dir,
+  type EmoteId,
+  type ExplosionCellKind,
+  type MapTheme,
+  type PowerupType,
+} from '../../shared/protocol.ts';
 import { getEmoteArt, buildBadgeArt, type EmoteArt } from './icons.ts';
 import { buildKitaFrame, KITA_FRAMES, kitaPalette } from './kita.ts';
 import { gridToCanvas } from './raster.ts';
 import {
-  BLOCK,
-  BLOCK_PALETTE,
   BOMB,
   BOMB_BLINK_PALETTE,
   BOMB_PALETTE,
   EXPLOSION_KINDS,
   EXPLOSION_PALETTE,
-  FLOOR_A,
-  FLOOR_B,
-  FLOOR_PALETTE,
-  WALL,
-  WALL_PALETTE,
+  THEME_TILES,
   buildExplosionGrid,
 } from './tiles.ts';
 
+export interface ThemeCanvases {
+  floorA: HTMLCanvasElement;
+  floorB: HTMLCanvasElement;
+  wall: HTMLCanvasElement;
+  block: HTMLCanvasElement;
+}
+
 /** Atlas paresseux : toutes les images pixel art sont générées une fois dans le navigateur. */
 class ArtAtlas {
-  private _floorA: HTMLCanvasElement | null = null;
-  private _floorB: HTMLCanvasElement | null = null;
-  private _wall: HTMLCanvasElement | null = null;
-  private _block: HTMLCanvasElement | null = null;
+  private readonly _themes = new Map<MapTheme, ThemeCanvases>();
   private _bomb: HTMLCanvasElement | null = null;
   private _bombBlink: HTMLCanvasElement | null = null;
   private _powerupGlow: HTMLCanvasElement | null = null;
@@ -32,20 +37,20 @@ class ArtAtlas {
   private readonly _kitas = new Map<number, HTMLCanvasElement[][]>();
   private readonly _explosions = new Map<string, HTMLCanvasElement>();
 
-  get floorA(): HTMLCanvasElement {
-    return (this._floorA ??= gridToCanvas(FLOOR_A, FLOOR_PALETTE));
-  }
-
-  get floorB(): HTMLCanvasElement {
-    return (this._floorB ??= gridToCanvas(FLOOR_B, FLOOR_PALETTE));
-  }
-
-  get wall(): HTMLCanvasElement {
-    return (this._wall ??= gridToCanvas(WALL, WALL_PALETTE));
-  }
-
-  get block(): HTMLCanvasElement {
-    return (this._block ??= gridToCanvas(BLOCK, BLOCK_PALETTE));
+  /** Tuiles du thème (sol, mur, bloc destructible), converties une seule fois. */
+  getTheme(theme: MapTheme): ThemeCanvases {
+    let canvases = this._themes.get(theme);
+    if (!canvases) {
+      const tiles = THEME_TILES[theme];
+      canvases = {
+        floorA: gridToCanvas(tiles.floorA, tiles.floorPalette),
+        floorB: gridToCanvas(tiles.floorB, tiles.floorPalette),
+        wall: gridToCanvas(tiles.wall, tiles.wallPalette),
+        block: gridToCanvas(tiles.block, tiles.blockPalette),
+      };
+      this._themes.set(theme, canvases);
+    }
+    return canvases;
   }
 
   get bomb(): HTMLCanvasElement {
@@ -88,8 +93,13 @@ class ArtAtlas {
 
   /** Pré-génère les petits sprites de jeu pour éviter un à-coup au premier rendu. */
   warmGameplay(): void {
-    const tiles = [this.floorA, this.floorB, this.wall, this.block, this.bomb, this.bombBlink];
-    for (const canvas of tiles) canvas.getContext('2d');
+    for (const theme of MAP_THEMES) {
+      const tiles = this.getTheme(theme);
+      for (const canvas of [tiles.floorA, tiles.floorB, tiles.wall, tiles.block]) {
+        canvas.getContext('2d');
+      }
+    }
+    for (const canvas of [this.bomb, this.bombBlink]) canvas.getContext('2d');
     this.powerupGlow.getContext('2d');
     for (const kind of EXPLOSION_KINDS) {
       this.getExplosion(kind, 0);

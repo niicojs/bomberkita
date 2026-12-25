@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isHardWall, SPAWN_POINTS, tileIndex } from '../shared/map.ts';
-import { GRID_H, GRID_W } from '../shared/protocol.ts';
+import { GRID_H, GRID_W, MAP_THEMES } from '../shared/protocol.ts';
 import {
   buildKitaFrame,
   KITA_ANCHOR_X,
@@ -15,17 +15,7 @@ import {
   KITA_W,
   kitaPalette,
 } from '../src/game/kita.ts';
-import {
-  BLOCK,
-  BLOCK_PALETTE,
-  BOMB,
-  BOMB_PALETTE,
-  FLOOR_A,
-  FLOOR_B,
-  FLOOR_PALETTE,
-  WALL,
-  WALL_PALETTE,
-} from '../src/game/tiles.ts';
+import { BOMB, BOMB_PALETTE, THEME_TILES } from '../src/game/tiles.ts';
 import { BADGE_SIZE, buildBadgeArt } from '../src/game/icons.ts';
 
 function crc32(buffer) {
@@ -68,14 +58,18 @@ function hexToRgb(hex) {
 }
 
 const outfile = process.argv[2] ?? '.preview/scene.png';
+const themeName =
+  process.argv[3] && MAP_THEMES.includes(process.argv[3]) ? process.argv[3] : 'station';
+const tiles = THEME_TILES[themeName];
 const scale = 5;
 const W = GRID_W * 16 * scale;
 const H = GRID_H * 16 * scale;
 const rgba = Buffer.alloc(W * H * 4);
+const [bgR, bgG, bgB] = hexToRgb(tiles.background);
 for (let i = 0; i < W * H; i++) {
-  rgba[i * 4] = 0x10;
-  rgba[i * 4 + 1] = 0x0b;
-  rgba[i * 4 + 2] = 0x20;
+  rgba[i * 4] = bgR;
+  rgba[i * 4 + 1] = bgG;
+  rgba[i * 4 + 2] = bgB;
   rgba[i * 4 + 3] = 255;
 }
 
@@ -118,15 +112,15 @@ function drawTile(grid, palette, tx, ty) {
 for (let ty = 0; ty < GRID_H; ty++) {
   for (let tx = 0; tx < GRID_W; tx++) {
     if (isHardWall(tx, ty)) {
-      drawTile(WALL, WALL_PALETTE, tx, ty);
+      drawTile(tiles.wall, tiles.wallPalette, tx, ty);
       continue;
     }
-    drawTile((tx + ty) % 2 === 0 ? FLOOR_A : FLOOR_B, FLOOR_PALETTE, tx, ty);
+    drawTile((tx + ty) % 2 === 0 ? tiles.floorA : tiles.floorB, tiles.floorPalette, tx, ty);
     if (spawnSet.has(tileIndex(tx, ty))) continue;
     // Couloirs de départ dégagés.
     const nearSpawn = SPAWN_POINTS.some((s) => Math.abs(s.x - tx) + Math.abs(s.y - ty) <= 1);
     if (!nearSpawn && rnd() < 0.68) {
-      drawTile(BLOCK, BLOCK_PALETTE, tx, ty);
+      drawTile(tiles.block, tiles.blockPalette, tx, ty);
     }
   }
 }
@@ -184,5 +178,5 @@ for (const k of kites) {
 mkdirSync(dirname(outfile), { recursive: true });
 writeFileSync(outfile, encodePng(W, H, rgba));
 console.log(
-  `Scène écrite : ${outfile} (${W}×${H}) — Kita ${KITA_W}×${KITA_H}, badge ${BADGE_SIZE}`,
+  `Scène écrite : ${outfile} (${W}×${H}) — thème ${themeName}, Kita ${KITA_W}×${KITA_H}, badge ${BADGE_SIZE}`,
 );

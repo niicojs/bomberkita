@@ -1,6 +1,7 @@
 import {
   CANVAS_H,
   CANVAS_W,
+  mapThemeLabel,
   playerColor,
   type Dir,
   type GameEvent,
@@ -502,7 +503,7 @@ export class GameView {
       if (remaining > 3000) {
         key = 'ready';
         text = 'Prêt ?';
-        sub = 'Dernier Kita en vie';
+        sub = `${mapThemeLabel(game.theme)} · Dernier Kita en vie`;
       } else if (remaining > 0) {
         const number = Math.min(3, Math.max(1, Math.ceil(remaining / 1000)));
         key = `n${number}`;

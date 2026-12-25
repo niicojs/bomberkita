@@ -7,6 +7,7 @@
 - **Clavier** (flèches + Espace) et **tactile** (joystick virtuel + bouton BOMBE).
 - **Règles classiques** : bombes à retardement, blocs destructibles, réactions en chaîne, sa propre bombe blesse, bonus `+ bombe`, `+ portée`, `+ vitesse`.
 - **Pixel art 16-bit contrasté** généré en code (aucun asset externe), **effets sonores et musique chiptune** synthétisés en Web Audio.
+- **3 styles de carte tirés au sort** à chaque manche : Station (existant), Minecraft (herbe, pierre, terre) et Jungle (mousse, troncs, buissons), chacun avec son décor et sa génération de blocs.
 - **Émotes** entre joueurs (pas de chat libre), **reconnexion automatique** pendant 15 s, **migration de l'hôte** s'il s'absente.
 - Interface entièrement en **français**.
 
@@ -97,7 +98,7 @@ pnpm deploy               # vérifie les types, construit et déploie
 
 ## Règles du jeu
 
-- **Arène** : grille 15×13. Bordure et piliers aux coordonnées paires = murs indestructibles. Environ 70 % des autres cases sont des blocs destructibles, sauf les coins de départ et leurs deux cases de couloir.
+- **Arène** : grille 15×13. Bordure et piliers aux coordonnées paires = murs indestructibles. Le style de la carte (Station, Minecraft ou Jungle) est tiré au sort à chaque manche. Environ 70 % des autres cases sont des blocs destructibles, sauf les coins de départ et leurs deux cases de couloir : semis uniforme pour Station, amas pour Minecraft, feuillage dense percé de clairières pour Jungle.
 - **Départs** (2 à 4 joueurs, dans l'ordre d'arrivée) : haut-gauche, bas-droite, haut-droite, bas-gauche.
 - **Manche unique** : le dernier Kita en vie gagne. Si tout le monde explose en même temps, c'est un match nul. Aucun timer de manche.
 - **Bombe** : mèche de 2,5 s, explose en croix, portée de base 2 (max 6), 1 bombe simultanée au départ (max 5). La bombe bloque le passage ; son poseur peut sortir de sa case mais pas y re-rentrer. Les explosions déclenchent les autres bombes en chaîne et s'arrêtent sur les murs ; elles détruisent le premier bloc destructible de chaque bras.
@@ -168,7 +169,7 @@ src/
   net/connection.ts         WebSocket, heartbeat, reconnexion, erreurs
   game/pixel.ts             PixelGrid + palette de base des Kitas
   game/kita.ts              Construction procédurale des 4 vues × 4 frames des Kitas
-  game/tiles.ts             Sols, murs, blocs, bombe, flammes
+  game/tiles.ts             Tuiles des 3 thèmes (sols, murs, blocs), bombe, flammes
   game/icons.ts             Badges de bonus, émotes pixel art
   game/raster.ts            Rastérisation des grilles dans des canvas
   game/art.ts               Atlas paresseux (Kitas, tuiles, badges, émotes)
@@ -185,13 +186,13 @@ shared/sync.test.ts         Tests des patchs différentiels (7 tests)
 scripts/
   ws-smoke.mjs              Test de fumée de bout en bout
   preview-sprites.mjs       Planche PNG des Kitas
-  preview-scene.mjs         Aperçu PNG d'une arène
+  preview-scene.mjs         Aperçu PNG d'une arène (`[sortie.png] [station|minecraft|jungle]`)
 ```
 
 ## Tests et validations
 
-- `pnpm test` : **39 tests** (moteur de jeu, validations partagées et synchronisation).
-  - Moteur : génération de carte, compte à rebours, déplacements, collisions, demi-tour, vitesse, bombes, limite de bombes, bombe posée en mouvement, sortie de sa propre bombe, réactions en chaîne, match nul, flammes persistantes, destruction de blocs, bonus et plafonds, abandons, nettoyage des explosions, entrées invalides.
+- `pnpm test` : **48 tests** (moteur de jeu, validations partagées et synchronisation).
+  - Moteur : génération de carte, styles tirés au sort (Station, Minecraft, Jungle), compte à rebours, déplacements, collisions, demi-tour, vitesse, bombes, limite de bombes, bombe posée en mouvement, sortie de sa propre bombe, réactions en chaîne, match nul, flammes persistantes, destruction de blocs, bonus et plafonds, abandons, nettoyage des explosions, entrées invalides.
   - Partagé : pseudos (accents, longueur, caractères interdits, nettoyage), codes de salon, couleurs, directions, émotes.
   - Synchronisation : absence de patch sans changement, déplacement compact, blocs/bombes/bonus/explosions, suppressions, nouvelle manche, nettoyage du salon, membres/hôte/résultat.
 - `pnpm check` : format, lint et types sans erreur ni avertissement (Vite+ 1.11 embarque déjà tsrs pour le check typé).
